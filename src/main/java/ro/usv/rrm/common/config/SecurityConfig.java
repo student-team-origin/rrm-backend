@@ -17,6 +17,7 @@ import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
@@ -31,9 +32,9 @@ import tools.jackson.databind.json.JsonMapper;
  *
  * <p>API-ul este stateless: fiecare cerere se autentifică prin {@link JwtAuthenticationFilter}
  * (token JWT + sesiunea din tabela {@code sesiune}). Toate endpoint-urile cer autentificare, cu
- * excepția celor marcate {@code security: []} în contract și implementate deja (login). Rolurile
- * (RBAC cu scop) se verifică pe endpoint-uri cu {@code @PreAuthorize}. Erorile 401/403 au formatul
- * JSON comun.
+ * excepția celor marcate {@code security: []} în contract și implementate deja (login și 2FA).
+ * Rolurile (RBAC cu scop) se verifică pe endpoint-uri cu {@code @PreAuthorize}. Erorile 401/403 au
+ * formatul JSON comun.
  */
 @Configuration
 @EnableMethodSecurity
@@ -72,13 +73,14 @@ public class SecurityConfig {
         .build();
   }
 
-  /**
-   * Endpoint-urile accesibile fără token. Când se implementează 2FA (TO-32) și SSO (TO-35), se
-   * adaugă aici și {@code /auth/2fa/**} și {@code /auth/sso/callback}.
-   */
+  /** Loginul și cele două operații 2FA preced emiterea tokenului de acces. */
   private RequestMatcher publicEndpoints() {
-    return PathPatternRequestMatcher.withDefaults()
-        .matcher(HttpMethod.POST, properties.apiPrefix() + "/auth/login");
+    var matcher = PathPatternRequestMatcher.withDefaults();
+    String authPath = properties.apiPrefix() + "/auth";
+    return new OrRequestMatcher(
+        matcher.matcher(HttpMethod.POST, authPath + "/login"),
+        matcher.matcher(HttpMethod.POST, authPath + "/2fa/verify"),
+        matcher.matcher(HttpMethod.POST, authPath + "/2fa/email-code"));
   }
 
   /** Hash-urile parolelor din tabela {@code utilizator} sunt BCrypt (cost 10). */

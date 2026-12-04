@@ -14,6 +14,11 @@ spring:
       hibernate:
         jdbc:
           time_zone: UTC
+  mail:
+    properties:
+      "[mail.smtp.connectiontimeout]": 5000
+      "[mail.smtp.timeout]": 5000
+      "[mail.smtp.writetimeout]": 5000
   flyway:
     locations: classpath:db/migration
 
@@ -27,6 +32,8 @@ rrm:
   api-prefix: /api/v1
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
+  two-factor-mail:
+    from: ${MAIL_FROM:no-reply@reslab.local}
   auth:
     # Obligatoriu, fără valoare implicită: fără JWT_SECRET (minimum 32 de caractere) aplicația nu
     # pornește. Pentru dezvoltarea locală, profilul dev (application-dev.yml) are o valoare proprie.
