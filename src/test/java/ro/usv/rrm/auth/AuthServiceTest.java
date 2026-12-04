@@ -46,6 +46,7 @@ class AuthServiceTest {
   @Mock private UserRepository userRepository;
   @Mock private UserSessionRepository sessionRepository;
   @Mock private JwtService jwtService;
+  @Mock private TwoFactorService twoFactorService;
 
   private AuthService authService;
   private User user;
@@ -65,7 +66,8 @@ class AuthServiceTest {
             ENCODER,
             jwtService,
             properties,
-            Clock.fixed(NOW, ZoneOffset.UTC));
+            Clock.fixed(NOW, ZoneOffset.UTC),
+            twoFactorService);
     user = new User("Andrei Popescu", EMAIL, ENCODER.encode(PASSWORD));
     ReflectionTestUtils.setField(user, "id", 6L);
   }
@@ -138,7 +140,7 @@ class AuthServiceTest {
   void login_twoFactorEnabled_returnsChallengeWithoutSessionOrToken() {
     user.setTwoFactorEnabled(true);
     given(userRepository.findByEmail(EMAIL)).willReturn(Optional.of(user));
-    given(jwtService.issueTwoFactorChallenge(6L)).willReturn("challenge");
+    given(twoFactorService.createChallenge(user)).willReturn("challenge");
 
     LoginResponse response = authService.login(new LoginRequest(EMAIL, PASSWORD, null));
 
@@ -156,7 +158,7 @@ class AuthServiceTest {
 
     assertUnauthorized(
         () -> authService.login(new LoginRequest(EMAIL, "gresita", null)), "CREDENTIALE_INVALIDE");
-    then(jwtService).should(never()).issueTwoFactorChallenge(anyLong());
+    then(twoFactorService).shouldHaveNoInteractions();
   }
 
   private static void assertUnauthorized(Runnable action, String code) {

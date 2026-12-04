@@ -76,6 +76,7 @@ public class JwtService {
     Instant now = clock.instant();
     return Jwts.builder()
         .subject(Long.toString(userId))
+        .id(UUID.randomUUID().toString())
         .claim(TYPE_CLAIM, TWO_FACTOR_TYPE)
         .issuedAt(Date.from(now))
         .expiration(Date.from(now.plus(twoFactorChallengeTtl)))

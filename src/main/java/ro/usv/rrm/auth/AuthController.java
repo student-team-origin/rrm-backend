@@ -10,8 +10,11 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import ro.usv.rrm.auth.dto.AuthTokens;
 import ro.usv.rrm.auth.dto.LoginRequest;
 import ro.usv.rrm.auth.dto.LoginResponse;
+import ro.usv.rrm.auth.dto.TwoFactorEmailRequest;
+import ro.usv.rrm.auth.dto.TwoFactorVerifyRequest;
 import ro.usv.rrm.user.UserService;
 import ro.usv.rrm.user.dto.UserResponse;
 
@@ -28,6 +31,17 @@ public class AuthController {
   @PostMapping("/login")
   public LoginResponse login(@Valid @RequestBody LoginRequest request) {
     return authService.login(request);
+  }
+
+  @PostMapping("/2fa/verify")
+  public AuthTokens verifyTwoFactor(@Valid @RequestBody TwoFactorVerifyRequest request) {
+    return authService.verifyTwoFactor(request);
+  }
+
+  @PostMapping("/2fa/email-code")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  public void sendTwoFactorEmail(@Valid @RequestBody TwoFactorEmailRequest request) {
+    authService.sendTwoFactorEmail(request.challengeId());
   }
 
   /** Închide sesiunea curentă; tokenul ei primește apoi 401 la orice cerere. */

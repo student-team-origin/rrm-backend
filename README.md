@@ -140,3 +140,22 @@ Regulile complete sunt în [`CLAUDE.md`](CLAUDE.md) și în pagina **Ghid de Dez
 
 ## Echipa
 Vladislav Shorodok · Tudor Baciu · Yaroslav Chernov · Erick
+
+## Autentificare în doi pași
+
+Pentru un cont cu 2FA activ, loginul emite un `challengeId` valabil cinci minute.
+Verificarea acceptă un cod TOTP pentru conturile care au un secret Base32
+configurat sau codul trimis la adresa contului prin
+`POST /api/v1/auth/2fa/email-code`. Provocarea se consumă la prima verificare
+reușită și se invalidează după cinci coduri incorecte.
+
+Pentru e-mail, configurează `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT` și
+`MAIL_FROM`. Pentru un server care cere autentificare și TLS, setează și
+`SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD`, respectiv proprietățile SMTP
+`mail.smtp.auth` și `mail.smtp.starttls.enable` prin configurația Spring Boot.
+Poți folosi un server SMTP local de test pentru conturile din datele demo.
+
+`POST /api/v1/auth/2fa/verify` emite sesiunea și, când
+`tineMinteDispozitiv` este activ, returnează și `deviceToken`. La următoarea
+autentificare, trimite acest token împreună cu parola. Tokenul este asociat
+contului și expiră la cinci zile de la emitere.
