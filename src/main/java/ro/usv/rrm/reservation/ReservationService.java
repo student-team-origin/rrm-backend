@@ -31,6 +31,7 @@ import ro.usv.rrm.common.error.ApiException;
 import ro.usv.rrm.common.web.PageResponse;
 import ro.usv.rrm.grant.GrantService;
 import ro.usv.rrm.grant.dto.GrantResponse;
+import ro.usv.rrm.notification.NotificationService;
 import ro.usv.rrm.reservation.dto.CreateReservationRequest;
 import ro.usv.rrm.reservation.dto.OccupiedIntervalResponse;
 import ro.usv.rrm.reservation.dto.ReservationDetailResponse;
@@ -66,6 +67,7 @@ public class ReservationService {
   private final ResourceService resourceService;
   private final UserService userService;
   private final Clock clock;
+  private final NotificationService notifications;
 
   /**
    * Rezervările cerute de utilizatorul dat, după filtre, cele mai recente primele (după start).
@@ -252,7 +254,7 @@ public class ReservationService {
         resource.getId(),
         grant.id(),
         hours);
-    // TODO: TO-9 - notificarea Coordonatorului grantului despre cererea nouă.
+    notifications.reservationCreated(reservation, grant.coordonatorId());
     return ReservationResponse.from(reservation);
   }
 
@@ -286,10 +288,11 @@ public class ReservationService {
       throw ApiException.conflict(
           "REZERVARE_INCEPUTA", "Rezervarea a început deja și nu mai poate fi anulată.");
     }
+    ReservationStatus previous = reservation.getStatus();
     reservation.setStatus(ReservationStatus.CANCELLED);
     // Motivul este text liber, deci nu ajunge în log; îl va primi notificarea.
     log.info("Rezervarea {} a fost anulată de solicitantul {}", reservationId, userId);
-    // TODO: TO-9 - notificarea aprobatorilor care aveau cererea în lucru, cu motivul anulării.
+    notifications.reservationCancelled(reservation, previous, reason);
     return ReservationResponse.from(reservation);
   }
 

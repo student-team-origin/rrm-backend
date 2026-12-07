@@ -30,6 +30,7 @@ import ro.usv.rrm.auth.AuthenticatedUser;
 import ro.usv.rrm.auth.ScopedRole;
 import ro.usv.rrm.common.error.ApiException;
 import ro.usv.rrm.laboratory.Laboratory;
+import ro.usv.rrm.notification.NotificationService;
 import ro.usv.rrm.reservation.Reservation;
 import ro.usv.rrm.reservation.ReservationService;
 import ro.usv.rrm.reservation.ReservationStatus;
@@ -60,6 +61,7 @@ class ApprovalFlowServiceTest {
   @Mock private ApprovalRepository approvalRepository;
   @Mock private ReservationService reservationService;
   @Mock private UserService userService;
+  @Mock private NotificationService notifications;
 
   private ApprovalFlowService approvalFlowService;
   private Reservation reservation;
@@ -68,7 +70,11 @@ class ApprovalFlowServiceTest {
   void setUp() {
     approvalFlowService =
         new ApprovalFlowService(
-            approvalRepository, reservationService, userService, Clock.fixed(NOW, ZoneOffset.UTC));
+            approvalRepository,
+            reservationService,
+            userService,
+            Clock.fixed(NOW, ZoneOffset.UTC),
+            notifications);
     reservation = reservation(REQUESTER_ID, NOW.plus(Duration.ofDays(2)));
   }
 
