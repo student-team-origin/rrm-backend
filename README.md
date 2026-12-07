@@ -159,3 +159,14 @@ Poți folosi un server SMTP local de test pentru conturile din datele demo.
 `tineMinteDispozitiv` este activ, returnează și `deviceToken`. La următoarea
 autentificare, trimite acest token împreună cu parola. Tokenul este asociat
 contului și expiră la cinci zile de la emitere.
+
+## SSO cu Google Workspace (TO-35)
+
+1. În Google Auth Platform, configurează aplicația OAuth și creează un client de tip **Web application**. Pentru un proiect extern aflat în **Testing**, adaugă contul instituțional în lista de utilizatori de test, dacă este necesar. O aplicație **Internal** este disponibilă în organizația Google Workspace care deține proiectul.
+2. La **Authorized redirect URIs**, adaugă exact `http://localhost:5173/api/v1/auth/sso/callback`.
+3. Configurează `GOOGLE_CLIENT_ID` și `GOOGLE_CLIENT_SECRET` în mediul backend-ului. Pornește PostgreSQL și rulează `SSO_COOKIE_SECURE=false ./mvnw -Dspring-boot.run.profiles=dev,sso spring-boot:run`. Setarea cookie-ului fără HTTPS este destinată exclusiv dezvoltării locale.
+4. Din frontend rulează `VITE_SSO_ENABLED=true pnpm dev --strictPort`. Deschide `http://localhost:5173/login` și alege **Continuă cu Google (cont instituțional)**. Adresa Google trebuie să corespundă unui cont ResLab activ. Un cont ResLab cu 2FA activ parcurge verificarea locală înainte de emiterea JWT.
+
+ResLab cere o adresă verificată și un domeniu Google Workspace confirmat prin claim-ul `hd`. Ambele domenii trebuie să fie în lista `usv.ro`, `student.usv.ro`, `eed.usv.ro`, `usm.ro`. Un domeniu din listă funcționează dacă instituția are contul respectiv în Google Workspace și permite aplicația. Rolurile și conturile vin din PostgreSQL. Callback-ul trimite un cod de unică folosință, valabil un minut și legat de cookie-ul temporar.
+
+Pentru deploy, înregistrează URL-ul HTTPS exact și setează `SSO_REDIRECT_URI`. Servește rutele SSO la același origin ca frontend-ul. Configurează secretul doar în backend.

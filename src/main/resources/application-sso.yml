@@ -1,0 +1,24 @@
+spring:
+  security:
+    oauth2:
+      client:
+        registration:
+          university:
+            provider: university
+            client-id: ${GOOGLE_CLIENT_ID}
+            client-secret: ${GOOGLE_CLIENT_SECRET}
+            client-authentication-method: client_secret_post
+            authorization-grant-type: authorization_code
+            redirect-uri: '${SSO_REDIRECT_URI:http://localhost:5173/api/v1/auth/sso/callback}'
+            scope: [openid, email, profile]
+        provider:
+          university:
+            issuer-uri: https://accounts.google.com
+server:
+  servlet:
+    session:
+      timeout: 5m
+      cookie:
+        http-only: true
+        same-site: lax
+        secure: ${SSO_COOKIE_SECURE:true}
