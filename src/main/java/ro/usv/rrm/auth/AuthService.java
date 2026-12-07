@@ -12,6 +12,7 @@ import ro.usv.rrm.auth.JwtService.IssuedToken;
 import ro.usv.rrm.auth.dto.AuthTokens;
 import ro.usv.rrm.auth.dto.LoginRequest;
 import ro.usv.rrm.auth.dto.LoginResponse;
+import ro.usv.rrm.auth.dto.TwoFactorVerifyRequest;
 import ro.usv.rrm.common.config.RrmProperties;
 import ro.usv.rrm.common.error.ApiException;
 import ro.usv.rrm.user.User;
@@ -36,6 +37,7 @@ public class AuthService {
   private final JwtService jwtService;
   private final RrmProperties properties;
   private final Clock clock;
+  private final TwoFactorService twoFactorService;
 
   /**
    * Verifică e-mailul și parola. Dacă utilizatorul are 2FA activ, întoarce o provocare 2FA; altfel
@@ -59,12 +61,24 @@ public class AuthService {
           "CONT_DEZACTIVAT", "Contul este dezactivat. Contactează administratorul.");
     }
 
-    // TODO: TO-32 - fără provocare 2FA dacă request.deviceToken() este un dispozitiv de încredere;
-    // provocarea trebuie să poată fi folosită o singură dată (acum e valabilă 5 minute).
-    if (user.isTwoFactorEnabled()) {
-      return LoginResponse.twoFactorChallenge(jwtService.issueTwoFactorChallenge(user.getId()));
+    if (user.isTwoFactorEnabled() && !twoFactorService.isTrusted(user, request.deviceToken())) {
+      return LoginResponse.twoFactorChallenge(twoFactorService.createChallenge(user));
     }
     return LoginResponse.authenticated(openSession(user));
+  }
+
+  /** Trimite un cod de șase cifre la adresa asociată provocării. */
+  @Transactional
+  public void sendTwoFactorEmail(String challengeId) {
+    twoFactorService.sendEmailCode(challengeId);
+  }
+
+  /** Consumă provocarea și deschide sesiunea. Eșecurile de verificare se păstrează în DB. */
+  @Transactional(noRollbackFor = ApiException.class)
+  public AuthTokens verifyTwoFactor(TwoFactorVerifyRequest request) {
+    var verified = twoFactorService.verify(request);
+    var tokens = openSession(verified.user());
+    return new AuthTokens(tokens.accessToken(), tokens.expiresIn(), verified.deviceToken());
   }
 
   /** Salvează o sesiune nouă în tabela {@code sesiune} și emite tokenul de acces pentru ea. */

@@ -33,6 +33,9 @@ class SecuredEndpointsTest {
       Set.of(
           // Public: nu există încă un utilizator autentificat.
           "AuthController.login",
+          // Publice: provocarea emisă la login autorizează cererea.
+          "AuthController.verifyTwoFactor",
+          "AuthController.sendTwoFactorEmail",
           // Orice utilizator autentificat își închide propria sesiune.
           "AuthController.logout",
           // Doar solicitantul: verificat în ReservationService.cancel (403
