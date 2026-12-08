@@ -90,7 +90,7 @@ class LoginAttemptServiceTest {
   }
 
   @Test
-  void checkIp_moreThan20RequestsInAMinute_throws429() {
+  void checkIp_moreThan20RequestsPerMinute_throws429() {
     for (int i = 0; i < 20; i++) {
       attempts.checkIp(IP);
     }
