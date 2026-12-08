@@ -2,3 +2,5 @@
 rrm:
   auth:
     jwt-secret: rrm-secret-pentru-teste-cu-minimum-32-de-caractere
+  attachments:
+    directory: target/test-atasamente

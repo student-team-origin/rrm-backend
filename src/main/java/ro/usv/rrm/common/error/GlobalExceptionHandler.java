@@ -16,6 +16,9 @@ import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /**
@@ -105,6 +108,20 @@ public class GlobalExceptionHandler {
     log.warn("Constrângere încălcată în baza de date: {}", ex.getMostSpecificCause().getMessage());
     return ResponseEntity.status(HttpStatus.CONFLICT)
         .body(ApiError.of("CONFLICT_DATE", "Operația intră în conflict cu datele existente."));
+  }
+
+  /** Fișierul trimis depășește {@code spring.servlet.multipart.max-file-size} (TO-37). */
+  @ExceptionHandler(MaxUploadSizeExceededException.class)
+  ResponseEntity<ApiError> handleMaxUploadSize(MaxUploadSizeExceededException ex) {
+    return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+        .body(ApiError.of("FISIER_PREA_MARE", "Fișierul poate avea cel mult 10 MB."));
+  }
+
+  /** Lipsește partea {@code fisier} sau cererea nu este multipart. */
+  @ExceptionHandler({MissingServletRequestPartException.class, MultipartException.class})
+  ResponseEntity<ApiError> handleMissingFile(Exception ex) {
+    return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+        .body(ApiError.of("FISIER_GOL", "Alege un fișier PDF."));
   }
 
   @ExceptionHandler(NoResourceFoundException.class)
