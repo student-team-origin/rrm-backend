@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -11,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 import ro.usv.rrm.common.error.ApiException;
 import ro.usv.rrm.reservation.Reservation;
 import ro.usv.rrm.reservation.ReservationStatus;
+import ro.usv.rrm.resource.ResourceStatus;
 
 /** Persistă notificările în tranzacția rezervării și publică cererile de livrare pe e-mail. */
 @Service
@@ -63,15 +65,40 @@ public class NotificationService {
   @Transactional
   public void reservationCancelled(
       Reservation reservation, ReservationStatus previous, String reason) {
+    for (long userId : approvers(reservation, previous)) {
+      notify(userId, reservation, "Rezervarea a fost anulată." + reason(reason));
+    }
+  }
+
+  /**
+   * Anunță solicitantul (notificare urgentă) și aprobatorii că rezervarea a fost anulată pentru că
+   * resursa a trecut în Mentenanță sau Defectă (TO-38).
+   */
+  @Transactional
+  public void reservationCancelledByResource(
+      Reservation reservation, ReservationStatus previous, String reason) {
+    String detail =
+        "Rezervarea a fost anulată: resursa "
+            + unavailableBecause(reservation.getResource().getStatus())
+            + reason(reason);
+    long requesterId = reservation.getRequester().getId();
+    notify(requesterId, reservation, "Urgenta", detail);
+    for (long userId : approvers(reservation, previous)) {
+      if (userId != requesterId) {
+        notify(userId, reservation, detail);
+      }
+    }
+  }
+
+  /** Cei care au decis deja asupra cererii și aprobatorul nivelului care era în așteptare. */
+  private Set<Long> approvers(Reservation reservation, ReservationStatus previous) {
     var recipients = new HashSet<>(repository.pastApprovers(reservation.getId()));
     if (previous == ReservationStatus.PENDING_COORDINATOR) {
       recipients.add(repository.coordinator(reservation.getGrantId()));
     } else if (previous == ReservationStatus.PENDING_LABORATORY) {
       recipients.add(manager(reservation));
     }
-    for (long userId : recipients) {
-      notify(userId, reservation, "Rezervarea a fost anulată." + reason(reason));
-    }
+    return recipients;
   }
 
   /** Creează mementourile scadente; constrângerea din DB împiedică livrarea duplicată. */
@@ -82,15 +109,27 @@ public class NotificationService {
     repository.insertReminders(now, 1440, 60, "24 de ore").forEach(events::publishEvent);
   }
 
+  private static String unavailableBecause(ResourceStatus status) {
+    return switch (status) {
+      case MAINTENANCE -> "a intrat în mentenanță.";
+      case BROKEN -> "este defectă.";
+      case ACTIVE -> "nu mai este disponibilă.";
+    };
+  }
+
   private static long manager(Reservation reservation) {
     return reservation.getResource().getLaboratory().getResponsibleId();
   }
 
   private void notify(long userId, Reservation reservation, String detail) {
+    notify(userId, reservation, "SchimbareStare", detail);
+  }
+
+  private void notify(long userId, Reservation reservation, String type, String detail) {
     String message =
         "Rezervare #%d · %s. %s"
             .formatted(reservation.getId(), reservation.getResource().getName(), detail);
-    repository.insert(userId, reservation.getId(), message);
+    repository.insert(userId, reservation.getId(), type, message);
     events.publishEvent(new NotificationMail(userId, message));
   }
 

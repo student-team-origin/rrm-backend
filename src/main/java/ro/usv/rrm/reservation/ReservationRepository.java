@@ -51,6 +51,22 @@ public interface ReservationRepository
       @Param("from") Instant from,
       @Param("to") Instant to);
 
+  /**
+   * Rezervările resursei în stările date care încep după {@code now}, blocate pentru actualizare
+   * (ordonate după id, ca două tranzacții să blocheze rândurile în aceeași ordine).
+   */
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query(
+      """
+      SELECT r FROM Reservation r
+      WHERE r.resource.id = :resourceId AND r.status IN :statuses AND r.start > :now
+      ORDER BY r.id
+      """)
+  List<Reservation> findFutureForUpdate(
+      @Param("resourceId") Long resourceId,
+      @Param("statuses") Collection<ReservationStatus> statuses,
+      @Param("now") Instant now);
+
   /** Ca {@link #findAll(Specification, Sort)}, pentru rezervările cu id-urile date. */
   @EntityGraph(attributePaths = {"resource.category", "resource.laboratory", "requester"})
   List<Reservation> findWithDetailsByIdIn(Collection<Long> ids);
