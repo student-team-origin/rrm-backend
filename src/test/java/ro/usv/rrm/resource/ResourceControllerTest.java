@@ -13,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -106,7 +107,8 @@ class ResourceControllerTest {
 
   @Test
   void getResources_withFilters_passesThemAndReturnsPage() throws Exception {
-    ResourceFilter filter = new ResourceFilter("robot", 2L, 1L, ResourceStatus.ACTIVE);
+    ResourceFilter filter =
+        new ResourceFilter("robot", 2L, 1L, ResourceStatus.ACTIVE, LocalDate.of(2026, 11, 25));
     given(resourceService.search(filter, 0, 10))
         .willReturn(new PageResponse<>(List.of(RESOURCE), 0, 10, 1));
 
@@ -117,6 +119,7 @@ class ResourceControllerTest {
                 .param("categorieId", "2")
                 .param("laboratorId", "1")
                 .param("stare", "Activa")
+                .param("disponibilLa", "2026-11-25")
                 .param("size", "10"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.page").value(0))

@@ -1,15 +1,20 @@
 package ro.usv.rrm.resource;
 
 import jakarta.persistence.criteria.Predicate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import org.springframework.data.jpa.domain.Specification;
+import ro.usv.rrm.reservation.Reservation;
+import ro.usv.rrm.reservation.ReservationStatus;
 
 /** Criteriile de căutare în catalogul de resurse, construite din {@link ResourceFilter}. */
 final class ResourceSpecifications {
 
   private static final char LIKE_ESCAPE = '\\';
+
+  private static final ZoneId CATALOG_ZONE = ZoneId.of("Europe/Bucharest");
 
   private ResourceSpecifications() {}
 
@@ -31,6 +36,21 @@ final class ResourceSpecifications {
       }
       if (filter.status() != null) {
         predicates.add(cb.equal(root.get("status"), filter.status()));
+      }
+      if (filter.availableOn() != null) {
+        var from = filter.availableOn().atStartOfDay(CATALOG_ZONE).toInstant();
+        var to = filter.availableOn().plusDays(1).atStartOfDay(CATALOG_ZONE).toInstant();
+        var occupied = query.subquery(Integer.class);
+        var reservation = occupied.from(Reservation.class);
+        occupied
+            .select(cb.literal(1))
+            .where(
+                cb.equal(reservation.get("resource"), root),
+                reservation.get("status").in(ReservationStatus.BLOCKING),
+                cb.lessThan(reservation.get("start"), to),
+                cb.greaterThan(reservation.get("blockedEnd"), from));
+        predicates.add(cb.equal(root.get("status"), ResourceStatus.ACTIVE));
+        predicates.add(cb.not(cb.exists(occupied)));
       }
       return cb.and(predicates.toArray(Predicate[]::new));
     };

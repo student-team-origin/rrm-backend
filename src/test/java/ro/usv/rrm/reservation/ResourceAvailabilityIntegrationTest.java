@@ -10,6 +10,7 @@ import com.jayway.jsonpath.JsonPath;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -78,6 +79,43 @@ class ResourceAvailabilityIntegrationTest {
     assertThat(returned.getFirst().get("stare")).isEqualTo("Aprobata");
     assertThat(Instant.parse((String) returned.getFirst().get("sfarsit")))
         .isEqualTo(timeOf("sfarsit", 2).plusMinutes(15).toInstant());
+  }
+
+  @Test
+  void catalogAvailabilityFiltersBeforePagination() throws Exception {
+    var day = timeOf("start", 2).atZoneSameInstant(ZoneId.of("Europe/Bucharest")).toLocalDate();
+    String authorization = "Bearer " + login();
+
+    mockMvc
+        .perform(
+            get("/api/v1/resources")
+                .header(HttpHeaders.AUTHORIZATION, authorization)
+                .param("q", "UR5")
+                .param("categorieId", "2")
+                .param("laboratorId", "1")
+                .param("disponibilLa", day.toString())
+                .param("size", "1"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.total").value(0))
+        .andExpect(jsonPath("$.items").isEmpty());
+    mockMvc
+        .perform(
+            get("/api/v1/resources")
+                .header(HttpHeaders.AUTHORIZATION, authorization)
+                .param("q", "UR5")
+                .param("categorieId", "2")
+                .param("laboratorId", "1")
+                .param("disponibilLa", day.plusDays(1).toString())
+                .param("size", "1"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.total").value(1))
+        .andExpect(jsonPath("$.items[0].id").value(1));
+    mockMvc
+        .perform(
+            get("/api/v1/resources")
+                .header(HttpHeaders.AUTHORIZATION, authorization)
+                .param("disponibilLa", "2026-02-30"))
+        .andExpect(status().isBadRequest());
   }
 
   @Test
