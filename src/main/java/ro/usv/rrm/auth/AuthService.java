@@ -83,6 +83,10 @@ public class AuthService {
 
   /** Salvează o sesiune nouă în tabela {@code sesiune} și emite tokenul de acces pentru ea. */
   AuthTokens openSession(User user) {
+    if (!userRepository.lockAndReadActive(user.getId())) {
+      throw ApiException.unauthorized(
+          "CONT_DEZACTIVAT", "Contul este dezactivat. Contactează administratorul.");
+    }
     Instant now = clock.instant();
     UUID tokenId = UUID.randomUUID();
     sessionRepository.save(

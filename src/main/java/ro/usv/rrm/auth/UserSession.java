@@ -15,6 +15,7 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.DynamicUpdate;
 import ro.usv.rrm.user.User;
 
 /**
@@ -25,6 +26,7 @@ import ro.usv.rrm.user.User;
  * filtrul JWT (TO-31).
  */
 @Entity
+@DynamicUpdate
 @Table(name = "sesiune")
 @Getter
 @Setter
