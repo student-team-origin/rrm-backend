@@ -47,6 +47,7 @@ import ro.usv.rrm.common.web.PageResponse;
 import ro.usv.rrm.grant.GrantService;
 import ro.usv.rrm.grant.dto.GrantResponse;
 import ro.usv.rrm.laboratory.Laboratory;
+import ro.usv.rrm.notification.NotificationService;
 import ro.usv.rrm.reservation.dto.CreateReservationRequest;
 import ro.usv.rrm.reservation.dto.OccupiedIntervalResponse;
 import ro.usv.rrm.reservation.dto.ReservationDetailResponse;
@@ -79,6 +80,7 @@ class ReservationServiceTest {
   @Mock private GrantService grantService;
   @Mock private ResourceService resourceService;
   @Mock private UserService userService;
+  @Mock private NotificationService notifications;
 
   private ReservationService reservationService;
   private Reservation reservation;
@@ -92,7 +94,8 @@ class ReservationServiceTest {
             grantService,
             resourceService,
             userService,
-            Clock.fixed(NOW, ZoneOffset.UTC));
+            Clock.fixed(NOW, ZoneOffset.UTC),
+            notifications);
     reservation = reservationStartingAt(NOW.plus(Duration.ofDays(1)));
   }
 

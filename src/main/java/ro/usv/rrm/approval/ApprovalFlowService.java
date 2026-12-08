@@ -12,6 +12,7 @@ import ro.usv.rrm.approval.dto.ApprovalResponse;
 import ro.usv.rrm.auth.AuthenticatedUser;
 import ro.usv.rrm.auth.ScopedRole;
 import ro.usv.rrm.common.error.ApiException;
+import ro.usv.rrm.notification.NotificationService;
 import ro.usv.rrm.reservation.Reservation;
 import ro.usv.rrm.reservation.ReservationService;
 import ro.usv.rrm.reservation.ReservationStatus;
@@ -39,6 +40,7 @@ public class ApprovalFlowService {
   private final ReservationService reservationService;
   private final UserService userService;
   private final Clock clock;
+  private final NotificationService notifications;
 
   /**
    * Cererile pentru aprobatorul dat: cele care îi așteaptă decizia ({@code inAsteptare}, doar cu
@@ -145,7 +147,7 @@ public class ApprovalFlowService {
     Approval approval =
         new Approval(reservation, level, userService.getUser(user.userId()), decision);
     approval.setObservation(observation);
-    Approval saved = approvalRepository.saveAndFlush(approval);
+    final Approval saved = approvalRepository.saveAndFlush(approval);
     reservation.setStatus(next);
     log.info(
         "Rezervarea {}: decizia {} la nivelul {} (utilizatorul {}), starea nouă {}",
@@ -154,7 +156,7 @@ public class ApprovalFlowService {
         level,
         user.userId(),
         next.getValue());
-    // TODO: TO-9 - notificarea solicitantului și, după nivelul 1, a responsabilului de laborator.
+    notifications.reservationDecided(reservation, observation);
     return ApprovalResponse.from(saved);
   }
 

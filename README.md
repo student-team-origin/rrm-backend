@@ -170,3 +170,11 @@ contului și expiră la cinci zile de la emitere.
 ResLab cere o adresă verificată și un domeniu Google Workspace confirmat prin claim-ul `hd`. Ambele domenii trebuie să fie în lista `usv.ro`, `student.usv.ro`, `eed.usv.ro`, `usm.ro`. Un domeniu din listă funcționează dacă instituția are contul respectiv în Google Workspace și permite aplicația. Rolurile și conturile vin din PostgreSQL. Callback-ul trimite un cod de unică folosință, valabil un minut și legat de cookie-ul temporar.
 
 Pentru deploy, înregistrează URL-ul HTTPS exact și setează `SSO_REDIRECT_URI`. Servește rutele SSO la același origin ca frontend-ul. Configurează secretul doar în backend.
+
+## Notificări locale cu Mailpit (TO-47)
+
+Cu PostgreSQL din Docker, rulează `docker compose up -d db mailpit`. Cu Postgres.app, rulează doar `docker compose up -d mailpit`. Profilul `dev` folosește SMTP la `localhost:1025`. Deschide Mailpit la [localhost:8025](http://localhost:8025) pentru a vedea e-mailurile capturate.
+
+Creează o rezervare de test, aprob-o ca responsabil de grant și verifică panoul din antet ca solicitant. În Mailpit apare același mesaj. O rezervare aprobată primește mementouri la pragurile de 24 de ore și o oră înainte de începere, verificate în fiecare minut. Notificările se salvează în baza de date. Dacă SMTP e indisponibil, mesajul rămâne vizibil în panou, iar livrarea eșuată se înregistrează în log.
+
+În alte medii, configurează `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT` și `MAIL_FROM`. Pentru a opri verificarea periodică într-un mediu de test, setează `RRM_NOTIFICATIONS_REMINDER_CRON=-`.
