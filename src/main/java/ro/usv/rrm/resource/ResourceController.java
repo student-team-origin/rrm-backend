@@ -2,7 +2,9 @@ package ro.usv.rrm.resource;
 
 import jakarta.validation.Valid;
 import java.net.URI;
+import java.time.LocalDate;
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -42,10 +44,12 @@ public class ResourceController {
       @RequestParam(required = false) Long categorieId,
       @RequestParam(required = false) Long laboratorId,
       @RequestParam(required = false) ResourceStatus stare,
+      @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+          LocalDate disponibilLa,
       @RequestParam(defaultValue = "0") int page,
       @RequestParam(defaultValue = "20") int size) {
     return resourceService.search(
-        new ResourceFilter(q, categorieId, laboratorId, stare), page, size);
+        new ResourceFilter(q, categorieId, laboratorId, stare, disponibilLa), page, size);
   }
 
   @GetMapping("/{resourceId}")
