@@ -178,3 +178,15 @@ Cu PostgreSQL din Docker, rulează `docker compose up -d db mailpit`. Cu Postgre
 Creează o rezervare de test, aprob-o ca responsabil de grant și verifică panoul din antet ca solicitant. În Mailpit apare același mesaj. O rezervare aprobată primește mementouri la pragurile de 24 de ore și o oră înainte de începere, verificate în fiecare minut. Notificările se salvează în baza de date. Dacă SMTP e indisponibil, mesajul rămâne vizibil în panou, iar livrarea eșuată se înregistrează în log.
 
 În alte medii, configurează `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT` și `MAIL_FROM`. Pentru a opri verificarea periodică într-un mediu de test, setează `RRM_NOTIFICATIONS_REMINDER_CRON=-`.
+
+## Administrarea utilizatorilor (TO-78)
+
+Un Administrator Sistem poate invita utilizatori prin `POST /api/v1/users`, poate
+actualiza contul prin `PATCH /api/v1/users/{id}` și poate înlocui rolurile prin
+`PUT /api/v1/users/{id}/roles`. Dezactivarea revocă sesiunile existente.
+Modificarea rolurilor se aplică la următoarea cerere autentificată.
+
+În dezvoltare, pornește Mailpit conform instrucțiunilor TO-47. Caută invitația
+ResLab în [Mailpit](http://localhost:8025). Parola inițială apare în e-mail și
+este stocată în baza de date sub formă de hash. Dacă SMTP e configurat dar
+livrarea eșuează după commit, contul rămâne creat și eroarea se înregistrează în log.

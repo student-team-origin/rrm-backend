@@ -75,6 +75,7 @@ class AuthServiceTest {
   @Test
   void login_correctPassword_savesSessionAndReturnsToken() {
     given(userRepository.findByEmail(EMAIL)).willReturn(Optional.of(user));
+    given(userRepository.lockAndReadActive(6L)).willReturn(true);
     given(jwtService.issueAccessToken(eq(6L), any()))
         .willReturn(new IssuedToken("jwt", Duration.ofHours(8)));
 
@@ -98,6 +99,7 @@ class AuthServiceTest {
   @Test
   void login_emailWithDifferentCaseAndSpaces_findsUser() {
     given(userRepository.findByEmail(EMAIL)).willReturn(Optional.of(user));
+    given(userRepository.lockAndReadActive(6L)).willReturn(true);
     given(jwtService.issueAccessToken(eq(6L), any()))
         .willReturn(new IssuedToken("jwt", Duration.ofHours(8)));
 

@@ -1,5 +1,6 @@
 package ro.usv.rrm.user;
 
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -60,7 +61,11 @@ public class User {
 
   /** Rolurile utilizatorului, cu scopul fiecăruia. Se modifică doar prin {@link UserRole}. */
   // Într-o listă de utilizatori, rolurile se încarcă în loturi, nu cu o interogare per utilizator.
-  @OneToMany(mappedBy = "user", fetch = FetchType.LAZY)
+  @OneToMany(
+      mappedBy = "user",
+      fetch = FetchType.LAZY,
+      cascade = CascadeType.PERSIST,
+      orphanRemoval = true)
   @BatchSize(size = 100)
   @Setter(AccessLevel.NONE)
   private List<UserRole> roles = new ArrayList<>();
