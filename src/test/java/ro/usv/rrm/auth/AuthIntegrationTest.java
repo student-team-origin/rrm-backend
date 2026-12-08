@@ -1,11 +1,13 @@
 package ro.usv.rrm.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -94,6 +96,29 @@ class AuthIntegrationTest {
         .isEqualTo(1);
     assertThat(jdbc.queryForObject("SELECT count(*) FROM sesiune", Integer.class))
         .isEqualTo(sessionsBefore);
+  }
+
+  @Test
+  void login_sixthAttemptAfterFiveWrongPasswords_returns429EvenWithCorrectPassword()
+      throws Exception {
+    // Cont nou doar pentru acest test, ca blocarea să nu afecteze alte teste.
+    String email = "to74-" + UUID.randomUUID() + "@student.usv.ro";
+    jdbc.update(
+        "INSERT INTO utilizator (nume, email, parola_hash) VALUES ('Test TO-74', ?, ?)",
+        email,
+        "$2a$10$9FK1Ml7BUov.W3/kWuojt.QMzCEcIlzHjTpJpDn1cszLzf69n0neG");
+    for (int i = 0; i < 5; i++) {
+      mockMvc
+          .perform(login(email, "gresita"))
+          .andExpect(status().isUnauthorized())
+          .andExpect(jsonPath("$.code").value("CREDENTIALE_INVALIDE"));
+    }
+
+    mockMvc
+        .perform(login(email, "parola123"))
+        .andExpect(status().isTooManyRequests())
+        .andExpect(jsonPath("$.code").value("PREA_MULTE_INCERCARI"))
+        .andExpect(jsonPath("$.message").value(containsString("15 minute")));
   }
 
   private static RequestBuilder login(String email, String password) {

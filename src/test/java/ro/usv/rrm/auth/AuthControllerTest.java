@@ -1,6 +1,7 @@
 package ro.usv.rrm.auth;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
 import static org.mockito.Mockito.never;
@@ -55,7 +56,9 @@ class AuthControllerTest {
 
   @Test
   void login_validCredentials_returns200WithToken() throws Exception {
-    given(authService.login(new LoginRequest("andrei.popescu@student.usv.ro", "parola123", null)))
+    given(
+            authService.login(
+                eq(new LoginRequest("andrei.popescu@student.usv.ro", "parola123", null)), any()))
         .willReturn(LoginResponse.authenticated(new AuthTokens("jwt", 28800, null)));
 
     mockMvc
@@ -71,7 +74,8 @@ class AuthControllerTest {
 
   @Test
   void login_twoFactorEnabled_returns200WithChallenge() throws Exception {
-    given(authService.login(any())).willReturn(LoginResponse.twoFactorChallenge("challenge"));
+    given(authService.login(any(), any()))
+        .willReturn(LoginResponse.twoFactorChallenge("challenge"));
 
     mockMvc
         .perform(
@@ -84,7 +88,7 @@ class AuthControllerTest {
 
   @Test
   void login_wrongPassword_returns401() throws Exception {
-    given(authService.login(any()))
+    given(authService.login(any(), any()))
         .willThrow(
             ApiException.unauthorized("CREDENTIALE_INVALIDE", "E-mail sau parolă incorecte."));
 
@@ -107,7 +111,7 @@ class AuthControllerTest {
         .andExpect(jsonPath("$.code").value("DATE_INVALIDE"))
         .andExpect(jsonPath("$.fields.email").value("E-mailul nu are un format valid."))
         .andExpect(jsonPath("$.fields.parola").value("Parola este obligatorie."));
-    then(authService).should(never()).login(any());
+    then(authService).should(never()).login(any(), any());
   }
 
   @Test
@@ -121,7 +125,7 @@ class AuthControllerTest {
         .andExpect(status().isBadRequest())
         .andExpect(
             jsonPath("$.fields.parola").value("Parola poate avea cel mult 72 de caractere."));
-    then(authService).should(never()).login(any());
+    then(authService).should(never()).login(any(), any());
   }
 
   @Test
@@ -167,7 +171,7 @@ class AuthControllerTest {
 
   @Test
   void login_withStaleTokenHeader_ignoresHeader() throws Exception {
-    given(authService.login(any()))
+    given(authService.login(any(), any()))
         .willReturn(LoginResponse.authenticated(new AuthTokens("jwt", 28800, null)));
 
     mockMvc
