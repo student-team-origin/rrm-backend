@@ -28,6 +28,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import ro.usv.rrm.auth.JwtService.IssuedToken;
 import ro.usv.rrm.auth.dto.LoginRequest;
 import ro.usv.rrm.auth.dto.LoginResponse;
+import ro.usv.rrm.common.config.LoginLimitProperties;
 import ro.usv.rrm.common.config.RrmProperties;
 import ro.usv.rrm.common.error.ApiException;
 import ro.usv.rrm.user.User;
@@ -39,6 +40,7 @@ class AuthServiceTest {
   private static final Instant NOW = Instant.parse("2026-11-13T10:00:00Z");
   private static final String EMAIL = "andrei.popescu@student.usv.ro";
   private static final String PASSWORD = "parola123";
+  private static final String IP = "10.0.0.1";
 
   /** Cost minim, ca testele să fie rapide; în aplicație costul este 10. */
   private static final PasswordEncoder ENCODER = new BCryptPasswordEncoder(4);
@@ -67,7 +69,10 @@ class AuthServiceTest {
             jwtService,
             properties,
             Clock.fixed(NOW, ZoneOffset.UTC),
-            twoFactorService);
+            twoFactorService,
+            new LoginAttemptService(
+                new LoginLimitProperties(5, Duration.ofMinutes(15), 20, Duration.ofMinutes(1)),
+                Clock.fixed(NOW, ZoneOffset.UTC)));
     user = new User("Andrei Popescu", EMAIL, ENCODER.encode(PASSWORD));
     ReflectionTestUtils.setField(user, "id", 6L);
   }
@@ -79,7 +84,7 @@ class AuthServiceTest {
     given(jwtService.issueAccessToken(eq(6L), any()))
         .willReturn(new IssuedToken("jwt", Duration.ofHours(8)));
 
-    LoginResponse response = authService.login(new LoginRequest(EMAIL, PASSWORD, null));
+    LoginResponse response = authService.login(new LoginRequest(EMAIL, PASSWORD, null), IP);
 
     assertThat(response.twoFactorRequired()).isFalse();
     assertThat(response.challengeId()).isNull();
@@ -104,7 +109,7 @@ class AuthServiceTest {
         .willReturn(new IssuedToken("jwt", Duration.ofHours(8)));
 
     LoginResponse response =
-        authService.login(new LoginRequest("  Andrei.Popescu@Student.USV.ro ", PASSWORD, null));
+        authService.login(new LoginRequest("  Andrei.Popescu@Student.USV.ro ", PASSWORD, null), IP);
 
     assertThat(response.tokens()).isNotNull();
   }
@@ -114,7 +119,8 @@ class AuthServiceTest {
     given(userRepository.findByEmail(EMAIL)).willReturn(Optional.of(user));
 
     assertUnauthorized(
-        () -> authService.login(new LoginRequest(EMAIL, "gresita", null)), "CREDENTIALE_INVALIDE");
+        () -> authService.login(new LoginRequest(EMAIL, "gresita", null), IP),
+        "CREDENTIALE_INVALIDE");
     then(sessionRepository).should(never()).save(any());
   }
 
@@ -123,7 +129,7 @@ class AuthServiceTest {
     given(userRepository.findByEmail("nimeni@usv.ro")).willReturn(Optional.empty());
 
     assertUnauthorized(
-        () -> authService.login(new LoginRequest("nimeni@usv.ro", PASSWORD, null)),
+        () -> authService.login(new LoginRequest("nimeni@usv.ro", PASSWORD, null), IP),
         "CREDENTIALE_INVALIDE");
     then(sessionRepository).should(never()).save(any());
   }
@@ -134,7 +140,7 @@ class AuthServiceTest {
     given(userRepository.findByEmail(EMAIL)).willReturn(Optional.of(user));
 
     assertUnauthorized(
-        () -> authService.login(new LoginRequest(EMAIL, PASSWORD, null)), "CONT_DEZACTIVAT");
+        () -> authService.login(new LoginRequest(EMAIL, PASSWORD, null), IP), "CONT_DEZACTIVAT");
     then(sessionRepository).should(never()).save(any());
   }
 
@@ -144,7 +150,7 @@ class AuthServiceTest {
     given(userRepository.findByEmail(EMAIL)).willReturn(Optional.of(user));
     given(twoFactorService.createChallenge(user)).willReturn("challenge");
 
-    LoginResponse response = authService.login(new LoginRequest(EMAIL, PASSWORD, null));
+    LoginResponse response = authService.login(new LoginRequest(EMAIL, PASSWORD, null), IP);
 
     assertThat(response.twoFactorRequired()).isTrue();
     assertThat(response.challengeId()).isEqualTo("challenge");
@@ -159,8 +165,29 @@ class AuthServiceTest {
     given(userRepository.findByEmail(EMAIL)).willReturn(Optional.of(user));
 
     assertUnauthorized(
-        () -> authService.login(new LoginRequest(EMAIL, "gresita", null)), "CREDENTIALE_INVALIDE");
+        () -> authService.login(new LoginRequest(EMAIL, "gresita", null), IP),
+        "CREDENTIALE_INVALIDE");
     then(twoFactorService).shouldHaveNoInteractions();
+  }
+
+  @Test
+  void login_fiveWrongPasswords_blocksEvenCorrectPasswordWith429() {
+    given(userRepository.findByEmail(EMAIL)).willReturn(Optional.of(user));
+    for (int i = 0; i < 5; i++) {
+      assertUnauthorized(
+          () -> authService.login(new LoginRequest(EMAIL, "gresita", null), IP),
+          "CREDENTIALE_INVALIDE");
+    }
+
+    assertThatThrownBy(() -> authService.login(new LoginRequest(EMAIL, PASSWORD, null), IP))
+        .isInstanceOfSatisfying(
+            ApiException.class,
+            e -> {
+              assertThat(e.getStatus()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
+              assertThat(e.getCode()).isEqualTo("PREA_MULTE_INCERCARI");
+              assertThat(e.getMessage()).contains("15 minute");
+            });
+    then(sessionRepository).should(never()).save(any());
   }
 
   private static void assertUnauthorized(Runnable action, String code) {

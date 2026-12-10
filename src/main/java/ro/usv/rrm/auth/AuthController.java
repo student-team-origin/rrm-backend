@@ -1,5 +1,6 @@
 package ro.usv.rrm.auth;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -29,8 +30,9 @@ public class AuthController {
   private final UserService userService;
 
   @PostMapping("/login")
-  public LoginResponse login(@Valid @RequestBody LoginRequest request) {
-    return authService.login(request);
+  public LoginResponse login(
+      @Valid @RequestBody LoginRequest request, HttpServletRequest httpRequest) {
+    return authService.login(request, httpRequest.getRemoteAddr());
   }
 
   @PostMapping("/2fa/verify")
