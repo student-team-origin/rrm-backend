@@ -31,6 +31,14 @@ public class GrantAccess {
         .orElse(false);
   }
 
+  /** Administrarea membrilor este rezervată administratorului și coordonatorului grantului. */
+  public boolean canManageMembers(long grantId) {
+    return access
+        .currentUser()
+        .map(user -> user.isSystemAdmin() || user.coordinatesGrant(grantId))
+        .orElse(false);
+  }
+
   /**
    * {@code true} dacă utilizatorul curent poate rezerva pe orele grantului: aceiași utilizatori
    * care îl pot vedea (Administratorul, Coordonatorul și membrii). Pentru un grant inexistent
