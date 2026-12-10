@@ -2,10 +2,13 @@ package ro.usv.rrm.report;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import java.io.ByteArrayInputStream;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
@@ -15,9 +18,12 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.openpdf.text.pdf.PdfReader;
+import org.openpdf.text.pdf.parser.PdfTextExtractor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -38,6 +44,7 @@ import ro.usv.rrm.user.UserRepository;
 class ReportIntegrationTest {
 
   private static final String USAGE = "/api/v1/reports/usage";
+  private static final String EXPORT = "/api/v1/reports/export";
   private static final String FROM = "2031-03-03";
   private static final String TO = "2031-03-16";
   private static final long ADMIN = 1;
@@ -179,6 +186,69 @@ class ReportIntegrationTest {
     assertThat(((Number) JsonPath.read(json, "$.neprezentari")).intValue()).isEqualTo(noShows);
     assertThat(new BigDecimal(JsonPath.read(json, "$.oreRezervate").toString()))
         .isEqualByComparingTo(hours);
+  }
+
+  @Test
+  void exportPdf_opensAndShowsOnlyFilteredData() throws Exception {
+    byte[] bytes =
+        export(ADMIN, "pdf", "&laboratorId=1&grantId=2&utilizatorId=8")
+            .andExpect(status().isOk())
+            .andExpect(content().contentType("application/pdf"))
+            .andExpect(
+                header()
+                    .string(
+                        "Content-Disposition",
+                        "attachment; filename=\"raport-utilizare-2031-03-03_2031-03-16.pdf\""))
+            .andReturn()
+            .getResponse()
+            .getContentAsByteArray();
+    PdfReader reader = new PdfReader(bytes);
+    try {
+      String text = new PdfTextExtractor(reader).getTextFromPage(1);
+      assertThat(text)
+          .contains("Braț robotic UR5", "Laborator Robotică", "2031-W10", "Ore rezervate")
+          .doesNotContain("Osciloscop", "Laborator Electronică", "2031-W11");
+    } finally {
+      reader.close();
+    }
+  }
+
+  @Test
+  void exportXlsx_opensAndKeepsFilteredTotalsNumeric() throws Exception {
+    byte[] bytes =
+        export(STUDENT, "xlsx", "&laboratorId=2&grantId=2&utilizatorId=8")
+            .andExpect(status().isOk())
+            .andExpect(
+                content()
+                    .contentType(
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+            .andReturn()
+            .getResponse()
+            .getContentAsByteArray();
+    try (XSSFWorkbook workbook = new XSSFWorkbook(new ByteArrayInputStream(bytes))) {
+      var indicators = workbook.getSheet("Indicatori");
+      assertThat(indicators.getRow(1).getCell(1).getNumericCellValue()).isEqualTo(3);
+      assertThat(indicators.getRow(3).getCell(1).getNumericCellValue()).isEqualTo(1);
+      var resources = workbook.getSheet("Top resurse");
+      assertThat(resources.getLastRowNum()).isEqualTo(1);
+      assertThat(resources.getRow(1).getCell(0).getStringCellValue())
+          .isEqualTo("Osciloscop Rigol DS1054");
+    }
+  }
+
+  @Test
+  void export_rejectsOtherUsersAndInvalidFormats() throws Exception {
+    export(STUDENT, "pdf", "&utilizatorId=6").andExpect(status().isForbidden());
+    export(STUDENT, "xlsx", "").andExpect(status().isForbidden());
+    export(ADMIN, "csv", "")
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("FORMAT_INVALID"));
+  }
+
+  private ResultActions export(long userId, String format, String filters) throws Exception {
+    return mvc.perform(
+        get(EXPORT + "?from=" + FROM + "&to=" + TO + "&format=" + format + filters)
+            .header("Authorization", authorization(userId)));
   }
 
   private ResultActions usage(long userId, String filters) throws Exception {
