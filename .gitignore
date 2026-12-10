@@ -41,3 +41,6 @@ build/
 
 ### Logs ###
 *.log
+
+### Atașamentele încărcate local (TO-37) ###
+/data/
