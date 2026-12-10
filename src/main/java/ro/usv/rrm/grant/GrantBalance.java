@@ -12,6 +12,8 @@ public interface GrantBalance {
 
   Long getCoordinatorId();
 
+  String getCoordinatorName();
+
   BigDecimal getAllocatedHours();
 
   BigDecimal getConsumedHours();

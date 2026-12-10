@@ -12,10 +12,12 @@ public interface GrantRepository extends JpaRepository<Grant, Long> {
   String WITH_BALANCE =
       """
       SELECT g.id AS "id", g.cod AS "code", g.coordonator_id AS "coordinatorId",
-             g.ore_alocate AS "allocatedHours", s.ore_consumate AS "consumedHours",
-             s.ore_ramase AS "remainingHours", g.data_start AS "startDate",
-             g.data_sfarsit AS "endDate"
-      FROM grant_cercetare g JOIN v_sold_grant s ON s.id = g.id
+             u.nume AS "coordinatorName", g.ore_alocate AS "allocatedHours",
+             s.ore_consumate AS "consumedHours", s.ore_ramase AS "remainingHours",
+             g.data_start AS "startDate", g.data_sfarsit AS "endDate"
+      FROM grant_cercetare g
+        JOIN v_sold_grant s ON s.id = g.id
+        JOIN utilizator u ON u.id = g.coordonator_id
       """;
 
   /**

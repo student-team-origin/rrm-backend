@@ -26,14 +26,28 @@ public class UserService {
    */
   @Transactional(readOnly = true)
   public PageResponse<UserResponse> search(Role role, String text, int page, int size) {
-    PageRequest pageRequest =
-        PageRequest.of(
-            Math.max(page, 0),
-            Math.clamp(size, 1, MAX_PAGE_SIZE),
-            Sort.by("name").and(Sort.by("id")));
     return PageResponse.from(
-        userRepository.findAll(UserSpecifications.matching(role, text), pageRequest),
+        userRepository.findAll(UserSpecifications.matching(role, text), pageRequest(page, size)),
         UserResponse::from);
+  }
+
+  /**
+   * Ca {@link #search}, dar doar conturile active și doar id-ul, numele și e-mailul fiecăruia: ce
+   * vede Coordonatorul de grant când caută pe cine să adauge ca membru.
+   */
+  @Transactional(readOnly = true)
+  public PageResponse<UserResponse> searchActive(Role role, String text, int page, int size) {
+    return PageResponse.from(
+        userRepository.findAll(
+            UserSpecifications.matching(role, text).and(UserSpecifications.active()),
+            pageRequest(page, size)),
+        UserResponse::summary);
+  }
+
+  /** Pagina cerută, ordonată după nume; dimensiunea se limitează la {@value #MAX_PAGE_SIZE}. */
+  private static PageRequest pageRequest(int page, int size) {
+    return PageRequest.of(
+        Math.max(page, 0), Math.clamp(size, 1, MAX_PAGE_SIZE), Sort.by("name").and(Sort.by("id")));
   }
 
   /**

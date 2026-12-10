@@ -1,10 +1,12 @@
 package ro.usv.rrm.reservation;
 
 import jakarta.persistence.LockModeType;
+import jakarta.persistence.QueryHint;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.EntityGraph;
@@ -12,10 +14,14 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.QueryHints;
 import org.springframework.data.repository.query.Param;
 
 public interface ReservationRepository
     extends JpaRepository<Reservation, Long>, JpaSpecificationExecutor<Reservation> {
+
+  /** Valoarea hint-ului {@code jakarta.persistence.lock.timeout} tradusă în SKIP LOCKED. */
+  String SKIP_LOCKED = "-2";
 
   /**
    * Citește rezervarea și îi blochează rândul ({@code SELECT ... FOR UPDATE}) până la finalul
@@ -66,6 +72,24 @@ public interface ReservationRepository
       @Param("resourceId") Long resourceId,
       @Param("statuses") Collection<ReservationStatus> statuses,
       @Param("now") Instant now);
+
+  /**
+   * Rezervările în starea dată, fără check-in, care au început cel târziu la {@code startedBefore},
+   * cele mai vechi primele. Rândurile se blochează ({@code FOR UPDATE}) până la finalul
+   * tranzacției; cele blocate deja de un check-in în curs se sar ({@code SKIP LOCKED}).
+   */
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = SKIP_LOCKED))
+  @Query(
+      """
+      SELECT r FROM Reservation r
+      WHERE r.status = :status AND r.checkInAt IS NULL AND r.start <= :startedBefore
+      ORDER BY r.start, r.id
+      """)
+  List<Reservation> findMissedCheckIns(
+      @Param("status") ReservationStatus status,
+      @Param("startedBefore") Instant startedBefore,
+      Pageable pageable);
 
   /** Ca {@link #findAll(Specification, Sort)}, pentru rezervările cu id-urile date. */
   @EntityGraph(attributePaths = {"resource.category", "resource.laboratory", "requester"})
