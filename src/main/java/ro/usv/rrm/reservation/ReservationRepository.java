@@ -58,9 +58,25 @@ public interface ReservationRepository
       @Param("to") Instant to);
 
   /**
-   * Rezervările în starea dată, fără check-in, care au început cel târziu la {@code
-   * startedBefore}, cele mai vechi primele. Rândurile se blochează ({@code FOR UPDATE}) până la
-   * finalul tranzacției; cele blocate deja de un check-in în curs se sar ({@code SKIP LOCKED}).
+   * Rezervările resursei în stările date care încep după {@code now}, blocate pentru actualizare
+   * (ordonate după id, ca două tranzacții să blocheze rândurile în aceeași ordine).
+   */
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query(
+      """
+      SELECT r FROM Reservation r
+      WHERE r.resource.id = :resourceId AND r.status IN :statuses AND r.start > :now
+      ORDER BY r.id
+      """)
+  List<Reservation> findFutureForUpdate(
+      @Param("resourceId") Long resourceId,
+      @Param("statuses") Collection<ReservationStatus> statuses,
+      @Param("now") Instant now);
+
+  /**
+   * Rezervările în starea dată, fără check-in, care au început cel târziu la {@code startedBefore},
+   * cele mai vechi primele. Rândurile se blochează ({@code FOR UPDATE}) până la finalul
+   * tranzacției; cele blocate deja de un check-in în curs se sar ({@code SKIP LOCKED}).
    */
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = SKIP_LOCKED))

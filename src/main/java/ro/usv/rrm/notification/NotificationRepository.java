@@ -51,13 +51,19 @@ class NotificationRepository {
   }
 
   void insert(long userId, long reservationId, String message) {
+    insert(userId, reservationId, "SchimbareStare", message);
+  }
+
+  /** {@code type} este una din valorile permise de CHECK-ul coloanei {@code tip}. */
+  void insert(long userId, long reservationId, String type, String message) {
     jdbc.sql(
             """
             INSERT INTO notificare (utilizator_id, rezervare_id, tip, mesaj)
-            VALUES (:userId, :reservationId, 'SchimbareStare', :message)
+            VALUES (:userId, :reservationId, :type, :message)
             """)
         .param("userId", userId)
         .param("reservationId", reservationId)
+        .param("type", type)
         .param("message", message)
         .update();
   }

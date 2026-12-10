@@ -26,6 +26,7 @@ public class ResourceService {
   private final ResourceRepository resourceRepository;
   private final ResourceCategoryService categoryService;
   private final LaboratoryService laboratoryService;
+  private final AffectedReservations affectedReservations;
 
   /**
    * Caută în catalog după filtrele date, ordonat după denumire.
@@ -103,22 +104,26 @@ public class ResourceService {
   }
 
   /**
-   * Schimbă starea unei resurse (Activă / Mentenanță / Defectă).
+   * Schimbă starea unei resurse (Activă / Mentenanță / Defectă). La trecerea în Mentenanță sau
+   * Defectă, rezervările viitoare în așteptare sau aprobate se anulează, iar utilizatorii sunt
+   * anunțați (TO-38).
    *
    * @throws ApiException 404 {@code RESURSA_INEXISTENTA}
    */
   @Transactional
   public ChangeResourceStatusResponse changeStatus(Long id, ChangeResourceStatusRequest request) {
-    Resource resource = getResource(id);
+    // Blocăm rândul resursei, ca o rezervare nouă să nu intre exact în timpul schimbării.
+    Resource resource = getForUpdate(id);
     resource.setStatus(request.stare());
     log.info(
         "Resursa {} a trecut în starea {} (motiv: {})",
         id,
         request.stare().getValue(),
         request.motiv());
-    // Anularea rezervărilor afectate și notificările vin odată cu modulele de rezervări și
-    // notificări; până atunci nu se anulează nimic.
-    int cancelledReservations = 0;
+    int cancelledReservations =
+        request.stare() == ResourceStatus.ACTIVE
+            ? 0
+            : affectedReservations.cancelFuture(resource, request.motiv());
     return new ChangeResourceStatusResponse(ResourceResponse.from(resource), cancelledReservations);
   }
 

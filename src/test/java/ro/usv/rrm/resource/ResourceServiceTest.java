@@ -29,6 +29,7 @@ class ResourceServiceTest {
   @Mock private ResourceRepository resourceRepository;
   @Mock private ResourceCategoryService categoryService;
   @Mock private LaboratoryService laboratoryService;
+  @Mock private AffectedReservations affectedReservations;
 
   @InjectMocks private ResourceService resourceService;
 
@@ -170,9 +171,10 @@ class ResourceServiceTest {
   }
 
   @Test
-  void changeStatus_existingResource_updatesStatusWithoutCancellations() {
+  void changeStatus_toMaintenance_cancelsAffectedReservations() {
     Resource resource = existingResource(ResourceStatus.ACTIVE);
-    given(resourceRepository.findById(5L)).willReturn(Optional.of(resource));
+    given(resourceRepository.findByIdForUpdate(5L)).willReturn(Optional.of(resource));
+    given(affectedReservations.cancelFuture(resource, "Calibrare anuală")).willReturn(3);
 
     var response =
         resourceService.changeStatus(
@@ -180,12 +182,38 @@ class ResourceServiceTest {
 
     assertThat(resource.getStatus()).isEqualTo(ResourceStatus.MAINTENANCE);
     assertThat(response.resursa().stare()).isEqualTo(ResourceStatus.MAINTENANCE);
+    assertThat(response.rezervariAnulate()).isEqualTo(3);
+  }
+
+  @Test
+  void changeStatus_toBroken_cancelsAffectedReservations() {
+    Resource resource = existingResource(ResourceStatus.MAINTENANCE);
+    given(resourceRepository.findByIdForUpdate(5L)).willReturn(Optional.of(resource));
+    given(affectedReservations.cancelFuture(resource, null)).willReturn(1);
+
+    var response =
+        resourceService.changeStatus(
+            5L, new ChangeResourceStatusRequest(ResourceStatus.BROKEN, null));
+
+    assertThat(response.rezervariAnulate()).isEqualTo(1);
+  }
+
+  @Test
+  void changeStatus_toActive_doesNotCancelReservations() {
+    Resource resource = existingResource(ResourceStatus.MAINTENANCE);
+    given(resourceRepository.findByIdForUpdate(5L)).willReturn(Optional.of(resource));
+
+    var response =
+        resourceService.changeStatus(
+            5L, new ChangeResourceStatusRequest(ResourceStatus.ACTIVE, null));
+
     assertThat(response.rezervariAnulate()).isZero();
+    then(affectedReservations).shouldHaveNoInteractions();
   }
 
   @Test
   void changeStatus_unknownResource_throwsNotFound() {
-    given(resourceRepository.findById(99L)).willReturn(Optional.empty());
+    given(resourceRepository.findByIdForUpdate(99L)).willReturn(Optional.empty());
 
     assertThatThrownBy(() ->
             resourceService.changeStatus(
