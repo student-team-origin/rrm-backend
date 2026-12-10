@@ -27,10 +27,12 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
@@ -535,6 +537,108 @@ class ReservationServiceTest {
     assertApiError(ex, HttpStatus.NOT_FOUND, "REZERVARE_INEXISTENTA");
   }
 
+  // ───────────── checkIn ─────────────
+
+  /** Startul rezervării față de acum, în minute: de la 15 înainte până la 29 după start. */
+  @ParameterizedTest
+  @ValueSource(ints = {15, 10, 0, -29})
+  void checkIn_insideWindow_activatesAndRecordsTime(int startInMinutes) {
+    givenApprovedStartingIn(Duration.ofMinutes(startInMinutes));
+
+    ReservationResponse response = reservationService.checkIn(100L, REQUESTER_ID);
+
+    assertThat(response.stare()).isEqualTo(ReservationStatus.ACTIVE);
+    assertThat(response.dataCheckIn()).isEqualTo(NOW);
+    assertThat(reservation.getStatus()).isEqualTo(ReservationStatus.ACTIVE);
+    assertThat(reservation.getCheckInAt()).isEqualTo(NOW);
+  }
+
+  @Test
+  void checkIn_moreThan15MinutesBeforeStart_throwsConflict() {
+    givenApprovedStartingIn(Duration.ofMinutes(15).plusSeconds(1));
+
+    Throwable ex = catchThrowable(() -> reservationService.checkIn(100L, REQUESTER_ID));
+
+    assertApiError(ex, HttpStatus.CONFLICT, "CHECK_IN_PREA_DEVREME");
+    assertThat(reservation.getStatus()).isEqualTo(ReservationStatus.APPROVED);
+    assertThat(reservation.getCheckInAt()).isNull();
+  }
+
+  @Test
+  void checkIn_exactly30MinutesAfterStart_throwsConflict() {
+    givenApprovedStartingIn(Duration.ofMinutes(-30));
+
+    Throwable ex = catchThrowable(() -> reservationService.checkIn(100L, REQUESTER_ID));
+
+    assertApiError(ex, HttpStatus.CONFLICT, "CHECK_IN_EXPIRAT");
+    assertThat(reservation.getStatus()).isEqualTo(ReservationStatus.APPROVED);
+  }
+
+  @ParameterizedTest
+  @EnumSource(names = "APPROVED", mode = EnumSource.Mode.EXCLUDE)
+  void checkIn_notApproved_throwsConflict(ReservationStatus status) {
+    givenApprovedStartingIn(Duration.ofMinutes(5));
+    reservation.setStatus(status);
+
+    Throwable ex = catchThrowable(() -> reservationService.checkIn(100L, REQUESTER_ID));
+
+    assertApiError(ex, HttpStatus.CONFLICT, "CHECK_IN_NEPERMIS");
+    assertThat(reservation.getStatus()).isEqualTo(status);
+    assertThat(reservation.getCheckInAt()).isNull();
+  }
+
+  @Test
+  void checkIn_otherUsersReservation_throwsForbidden() {
+    givenApprovedStartingIn(Duration.ofMinutes(5));
+
+    Throwable ex = catchThrowable(() -> reservationService.checkIn(100L, OTHER_USER_ID));
+
+    assertApiError(ex, HttpStatus.FORBIDDEN, "REZERVARE_ALTUI_UTILIZATOR");
+    assertThat(reservation.getStatus()).isEqualTo(ReservationStatus.APPROVED);
+  }
+
+  @Test
+  void checkIn_unknownId_throwsNotFound() {
+    given(reservationRepository.findByIdForUpdate(999L)).willReturn(Optional.empty());
+
+    Throwable ex = catchThrowable(() -> reservationService.checkIn(999L, REQUESTER_ID));
+
+    assertApiError(ex, HttpStatus.NOT_FOUND, "REZERVARE_INEXISTENTA");
+  }
+
+  // ───────────── cancelMissedCheckIns ─────────────
+
+  @Test
+  void cancelMissedCheckIns_autoCancelsAndNotifiesEachRequester() {
+    Reservation first = reservationStartingAt(NOW.minus(Duration.ofMinutes(45)));
+    first.setStatus(ReservationStatus.APPROVED);
+    Reservation second = withId(reservationStartingAt(NOW.minus(Duration.ofMinutes(30))), 101L);
+    second.setStatus(ReservationStatus.APPROVED);
+    given(
+            reservationRepository.findMissedCheckIns(
+                ReservationStatus.APPROVED,
+                NOW.minus(Duration.ofMinutes(30)),
+                PageRequest.ofSize(ReservationService.AUTO_CANCEL_BATCH_SIZE)))
+        .willReturn(List.of(first, second));
+
+    int cancelled = reservationService.cancelMissedCheckIns();
+
+    assertThat(cancelled).isEqualTo(2);
+    assertThat(first.getStatus()).isEqualTo(ReservationStatus.AUTO_CANCELLED);
+    assertThat(second.getStatus()).isEqualTo(ReservationStatus.AUTO_CANCELLED);
+    then(notifications).should().reservationAutoCancelled(first);
+    then(notifications).should().reservationAutoCancelled(second);
+  }
+
+  @Test
+  void cancelMissedCheckIns_nothingDue_notifiesNobody() {
+    given(reservationRepository.findMissedCheckIns(any(), any(), any())).willReturn(List.of());
+
+    assertThat(reservationService.cancelMissedCheckIns()).isZero();
+
+    then(notifications).shouldHaveNoInteractions();
+  }
+
   // ───────────── findOccupiedIntervals ─────────────
 
   private static final Instant WEEK_START = Instant.parse("2026-11-15T22:00:00Z");
@@ -624,6 +728,13 @@ class ReservationServiceTest {
             "Imprimarea carcasei pentru senzor");
     reservation.setStatus(ReservationStatus.PENDING_LABORATORY);
     return withId(reservation, 100L);
+  }
+
+  /** Rezervarea 100 este aprobată, începe peste {@code untilStart} și se citește blocată. */
+  private void givenApprovedStartingIn(Duration untilStart) {
+    reservation = reservationStartingAt(NOW.plus(untilStart));
+    reservation.setStatus(ReservationStatus.APPROVED);
+    given(reservationRepository.findByIdForUpdate(100L)).willReturn(Optional.of(reservation));
   }
 
   private static CreateReservationRequest request(OffsetDateTime start, OffsetDateTime end) {

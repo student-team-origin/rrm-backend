@@ -40,7 +40,10 @@ class SecuredEndpointsTest {
           "AuthController.logout",
           // Doar solicitantul: verificat în ReservationService.cancel (403
           // REZERVARE_ALTUI_UTILIZATOR).
-          "ReservationController.cancelReservation");
+          "ReservationController.cancelReservation",
+          // Doar solicitantul: verificat în ReservationService.checkIn (403
+          // REZERVARE_ALTUI_UTILIZATOR).
+          "ReservationController.checkIn");
 
   @Autowired
   @Qualifier("requestMappingHandlerMapping")
