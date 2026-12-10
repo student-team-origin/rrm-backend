@@ -4,3 +4,7 @@ rrm:
     jwt-secret: rrm-secret-pentru-teste-cu-minimum-32-de-caractere
   attachments:
     directory: target/test-atasamente
+  # Toate testele MockMvc vin de pe 127.0.0.1, deci limita pe IP ar opri suita.
+  # Limita pe IP e verificată separat în LoginAttemptServiceTest.
+  login-limit:
+    max-requests-per-ip: 100000

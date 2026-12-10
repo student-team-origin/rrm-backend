@@ -39,6 +39,11 @@ final class UserSpecifications {
     };
   }
 
+  /** Doar conturile active. */
+  static Specification<User> active() {
+    return (root, query, cb) -> cb.isTrue(root.get("active"));
+  }
+
   /** Caracterele {@code %} și {@code _} din textul căutat se tratează literal, nu ca wildcard. */
   private static String escapeLike(String text) {
     return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");

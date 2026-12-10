@@ -399,6 +399,48 @@ class ReservationControllerTest {
 
   // ───────────── date de test ─────────────
 
+  // ───────────── POST /reservations/{id}/check-in ─────────────
+
+  @Test
+  void checkIn_insideWindow_returnsActiveReservation() throws Exception {
+    given(reservationService.checkIn(3L, 6L)).willReturn(withStatus(ReservationStatus.ACTIVE));
+
+    mockMvc
+        .perform(post("/api/v1/reservations/3/check-in").with(authentication(authenticated(USER))))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.id").value(3))
+        .andExpect(jsonPath("$.stare").value("Activa"));
+  }
+
+  @Test
+  void checkIn_outsideWindow_returns409() throws Exception {
+    given(reservationService.checkIn(3L, 6L))
+        .willThrow(ApiException.conflict("CHECK_IN_EXPIRAT", "Fereastra s-a închis."));
+
+    mockMvc
+        .perform(post("/api/v1/reservations/3/check-in").with(authentication(authenticated(USER))))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("CHECK_IN_EXPIRAT"));
+  }
+
+  @Test
+  void checkIn_otherUsersReservation_returns403() throws Exception {
+    given(reservationService.checkIn(2L, 6L))
+        .willThrow(ApiException.forbidden("REZERVARE_ALTUI_UTILIZATOR", "Doar ale tale."));
+
+    mockMvc
+        .perform(post("/api/v1/reservations/2/check-in").with(authentication(authenticated(USER))))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.code").value("REZERVARE_ALTUI_UTILIZATOR"));
+  }
+
+  @Test
+  void checkIn_withoutToken_returns401() throws Exception {
+    mockMvc.perform(post("/api/v1/reservations/3/check-in")).andExpect(status().isUnauthorized());
+
+    then(reservationService).should(never()).checkIn(anyLong(), anyLong());
+  }
+
   private static ReservationResponse withStatus(ReservationStatus status) {
     return new ReservationResponse(
         RESERVATION.id(),

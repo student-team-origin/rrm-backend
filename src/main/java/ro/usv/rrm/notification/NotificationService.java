@@ -74,6 +74,16 @@ public class NotificationService {
     }
   }
 
+  /** Anunță solicitantul că rezervarea a fost anulată automat, fiindcă nu a făcut check-in. */
+  @Transactional
+  public void reservationAutoCancelled(Reservation reservation) {
+    notify(
+        reservation.getRequester().getId(),
+        reservation,
+        "Rezervarea a fost anulată automat: nu s-a făcut check-in în primele 30 de minute."
+            + " Intervalul și orele grantului au fost eliberate.");
+  }
+
   /** Creează mementourile scadente; constrângerea din DB împiedică livrarea duplicată. */
   @Transactional
   public void createDueReminders() {

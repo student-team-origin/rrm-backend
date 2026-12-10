@@ -38,24 +38,32 @@ public class AuthService {
   private final RrmProperties properties;
   private final Clock clock;
   private final TwoFactorService twoFactorService;
+  private final LoginAttemptService loginAttempts;
 
   /**
    * Verifică e-mailul și parola. Dacă utilizatorul are 2FA activ, întoarce o provocare 2FA; altfel
    * deschide o sesiune și întoarce tokenul de acces.
    *
+   * @param clientIp adresa IP de la care vine cererea, pentru limita pe IP (TO-74)
    * @throws ApiException 401 {@code CREDENTIALE_INVALIDE} pentru e-mail inexistent sau parolă
    *     greșită (același mesaj în ambele cazuri); 401 {@code CONT_DEZACTIVAT} pentru un cont
-   *     dezactivat
+   *     dezactivat; 429 {@code PREA_MULTE_INCERCARI} cât timp e-mailul sau IP-ul este blocat
    */
   @Transactional
-  public LoginResponse login(LoginRequest request) {
-    User user = userRepository.findByEmail(User.normalizeEmail(request.email())).orElse(null);
+  public LoginResponse login(LoginRequest request, String clientIp) {
+    String email = User.normalizeEmail(request.email());
+    loginAttempts.checkIp(clientIp);
+    loginAttempts.checkEmail(email);
+    User user = userRepository.findByEmail(email).orElse(null);
     String hash = user != null ? user.getPasswordHash() : DUMMY_PASSWORD_HASH;
     if (!passwordEncoder.matches(request.parola(), hash) || user == null) {
       // Fără e-mailul introdus: ar fi date personale în loguri și text controlat de atacator.
       log.info("Autentificare eșuată (utilizator {})", user != null ? user.getId() : "necunoscut");
+      // Se numără și e-mailurile fără cont, ca răspunsul să nu arate ce adrese există.
+      loginAttempts.recordFailure(email);
       throw ApiException.unauthorized("CREDENTIALE_INVALIDE", "E-mail sau parolă incorecte.");
     }
+    loginAttempts.recordSuccess(email);
     if (!user.isActive()) {
       throw ApiException.unauthorized(
           "CONT_DEZACTIVAT", "Contul este dezactivat. Contactează administratorul.");

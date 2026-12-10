@@ -41,6 +41,13 @@ rrm:
     # Directorul în care se salvează fișierele PDF ale resurselor (TO-37).
     directory: ${ATTACHMENTS_DIR:./data/atasamente}
     max-size: 10MB
+  login-limit:
+    # TO-74: după 5 parole greșite la rând, e-mailul se blochează 15 minute.
+    max-failures: 5
+    lock-duration: 15m
+    # Cel mult 20 de încercări pe minut de pe același IP.
+    max-requests-per-ip: 20
+    ip-window: 1m
   invitations:
     mail-from: ${MAIL_FROM:no-reply@reslab.local}
   notifications:
