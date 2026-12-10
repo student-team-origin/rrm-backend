@@ -7,6 +7,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -198,9 +199,15 @@ public class ReservationService {
   public ReservationResponse create(CreateReservationRequest request, long userId) {
     Instant start = request.start().toInstant();
     Instant end = request.sfarsit().toInstant();
-    BigDecimal hours = requestedHours(start, end);
+    final BigDecimal hours = requestedHours(start, end);
 
     GrantResponse grant = grantService.getBalanceForUpdate(request.grantId());
+    ZoneId zone = ZoneId.of("Europe/Bucharest");
+    if (start.isBefore(grant.dataStart().atStartOfDay(zone).toInstant())
+        || end.isAfter(grant.dataSfarsit().plusDays(1).atStartOfDay(zone).toInstant())) {
+      throw ApiException.businessRule(
+          "GRANT_INACTIV", "Intervalul rezervării trebuie să se afle în perioada grantului.");
+    }
     Resource resource = resourceService.getForUpdate(request.resursaId());
     if (resource.getStatus() != ResourceStatus.ACTIVE) {
       throw ApiException.businessRule(
