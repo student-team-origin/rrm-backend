@@ -42,7 +42,10 @@ import ro.usv.rrm.resource.ResourceService;
 import ro.usv.rrm.resource.ResourceStatus;
 import ro.usv.rrm.user.UserService;
 
-/** Rezervările: crearea cererii (hard lock), „Rezervările mele”, detaliul și anularea. */
+/**
+ * Rezervările: crearea cererii (hard lock), „Rezervările mele”, detaliul, anularea, check-in-ul și
+ * anularea automată a rezervărilor fără check-in.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -57,6 +60,18 @@ public class ReservationService {
 
   /** Cel mai lung interval al calendarului: 3 luni (vizualizarea pe lună are 6 săptămâni). */
   static final int MAX_AVAILABILITY_DAYS = 93;
+
+  /** Check-in-ul se poate face cu cel mult 15 minute înainte de start (TO-7). */
+  static final Duration CHECK_IN_OPENS_BEFORE_START = Duration.ofMinutes(15);
+
+  /**
+   * Check-in-ul se poate face până la 30 de minute după start. După aceea, Scheduler-ul trece
+   * rezervarea aprobată în {@code AnulataAutomat} (TO-7).
+   */
+  static final Duration CHECK_IN_CLOSES_AFTER_START = Duration.ofMinutes(30);
+
+  /** Câte rezervări fără check-in se anulează într-o rulare a Scheduler-ului. */
+  static final int AUTO_CANCEL_BATCH_SIZE = 100;
 
   private static final String EXCLUSION_VIOLATION = "23P01";
   private static final BigDecimal MILLIS_PER_HOUR =
@@ -301,6 +316,75 @@ public class ReservationService {
     log.info("Rezervarea {} a fost anulată de solicitantul {}", reservationId, userId);
     notifications.reservationCancelled(reservation, previous, reason);
     return ReservationResponse.from(reservation);
+  }
+
+  /**
+   * Confirmă prezența solicitantului: rezervarea {@code Aprobata} devine {@code Activa}, iar
+   * momentul check-in-ului se salvează. Fereastra este de la {@link #CHECK_IN_OPENS_BEFORE_START}
+   * înainte de start până la {@link #CHECK_IN_CLOSES_AFTER_START} după start (exclusiv). Rândul
+   * rezervării este blocat, deci check-in-ul nu se suprapune cu anularea automată.
+   *
+   * @throws ApiException 404 {@code REZERVARE_INEXISTENTA}; 403 {@code REZERVARE_ALTUI_UTILIZATOR};
+   *     409 {@code CHECK_IN_NEPERMIS} (rezervarea nu este aprobată, ex. deja anulată), {@code
+   *     CHECK_IN_PREA_DEVREME} sau {@code CHECK_IN_EXPIRAT} (în afara ferestrei)
+   */
+  @Transactional
+  public ReservationResponse checkIn(long reservationId, long userId) {
+    Reservation reservation = getForUpdate(reservationId);
+    if (!reservation.isRequestedBy(userId)) {
+      throw ApiException.forbidden(
+          "REZERVARE_ALTUI_UTILIZATOR", "Poți face check-in doar la rezervările tale.");
+    }
+    if (reservation.getStatus() != ReservationStatus.APPROVED) {
+      throw ApiException.conflict(
+          "CHECK_IN_NEPERMIS",
+          "Check-in-ul se poate face doar pentru o rezervare aprobată. Rezervarea este în starea "
+              + reservation.getStatus().getValue()
+              + ".");
+    }
+    Instant now = clock.instant();
+    if (now.isBefore(reservation.getStart().minus(CHECK_IN_OPENS_BEFORE_START))) {
+      throw ApiException.conflict(
+          "CHECK_IN_PREA_DEVREME",
+          "Check-in-ul se poate face cu cel mult 15 minute înainte de începutul rezervării.");
+    }
+    if (!now.isBefore(reservation.getStart().plus(CHECK_IN_CLOSES_AFTER_START))) {
+      throw ApiException.conflict(
+          "CHECK_IN_EXPIRAT",
+          "Fereastra de check-in s-a închis la 30 de minute după începutul rezervării.");
+    }
+    reservation.setStatus(ReservationStatus.ACTIVE);
+    reservation.setCheckInAt(now);
+    log.info("Check-in la rezervarea {} de către solicitantul {}", reservationId, userId);
+    return ReservationResponse.from(reservation);
+  }
+
+  /**
+   * Trece în {@code AnulataAutomat} rezervările {@code Aprobata} fără check-in la {@link
+   * #CHECK_IN_CLOSES_AFTER_START} după start și îi anunță pe solicitanți. Starea nouă eliberează
+   * intervalul resursei (constrângerea {@code rezervare_fara_suprapunere}) și orele grantului
+   * ({@code v_sold_grant}). Se procesează cel mult {@value #AUTO_CANCEL_BATCH_SIZE} rezervări pe
+   * rulare; rândurile blocate de un check-in în curs se sar și se reiau la rularea următoare.
+   *
+   * @return numărul rezervărilor anulate
+   */
+  @Transactional
+  public int cancelMissedCheckIns() {
+    Instant deadline = clock.instant().minus(CHECK_IN_CLOSES_AFTER_START);
+    List<Reservation> missed =
+        reservationRepository.findMissedCheckIns(
+            ReservationStatus.APPROVED, deadline, PageRequest.ofSize(AUTO_CANCEL_BATCH_SIZE));
+    for (Reservation reservation : missed) {
+      reservation.setStatus(ReservationStatus.AUTO_CANCELLED);
+      notifications.reservationAutoCancelled(reservation);
+    }
+    if (!missed.isEmpty()) {
+      log.info(
+          "{} rezervări aprobate fără check-in au fost anulate automat: {}",
+          missed.size(),
+          missed.stream().map(Reservation::getId).toList());
+    }
+    return missed.size();
   }
 
   private boolean canView(Reservation reservation, AuthenticatedUser user) {

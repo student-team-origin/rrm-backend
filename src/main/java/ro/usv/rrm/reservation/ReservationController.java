@@ -23,7 +23,10 @@ import ro.usv.rrm.reservation.dto.CreateReservationRequest;
 import ro.usv.rrm.reservation.dto.ReservationDetailResponse;
 import ro.usv.rrm.reservation.dto.ReservationResponse;
 
-/** Rezervările (tag-ul {@code Rezervări} din contract): crearea cererii și rezervările mele. */
+/**
+ * Rezervările (tag-ul {@code Rezervări} din contract): crearea cererii, rezervările mele, anularea
+ * și check-in-ul.
+ */
 @RestController
 @RequestMapping("/reservations")
 @RequiredArgsConstructor
@@ -75,5 +78,12 @@ public class ReservationController {
       @Valid @RequestBody(required = false) CancelReservationRequest request) {
     String reason = request == null ? null : request.motiv();
     return reservationService.cancel(reservationId, user.userId(), reason);
+  }
+
+  /** Doar solicitantul face check-in; dreptul se verifică în {@link ReservationService#checkIn}. */
+  @PostMapping("/{reservationId}/check-in")
+  public ReservationResponse checkIn(
+      @AuthenticationPrincipal AuthenticatedUser user, @PathVariable Long reservationId) {
+    return reservationService.checkIn(reservationId, user.userId());
   }
 }
