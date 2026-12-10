@@ -69,6 +69,7 @@ class GrantAdministrationIntegrationTest {
                     .content(request))
             .andExpect(status().isCreated())
             .andExpect(jsonPath("$.coordonatorId").value(6))
+            .andExpect(jsonPath("$.coordonatorNume").value("Andrei Popescu"))
             .andReturn()
             .getResponse()
             .getContentAsString();
@@ -89,7 +90,8 @@ class GrantAdministrationIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"coordonatorId\":6}"))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.coordonatorId").value(6));
+        .andExpect(jsonPath("$.coordonatorId").value(6))
+        .andExpect(jsonPath("$.coordonatorNume").value("Andrei Popescu"));
     entityManager.clear();
 
     mvc.perform(get(GRANTS + "/2").header("Authorization", oldCoordinator))
