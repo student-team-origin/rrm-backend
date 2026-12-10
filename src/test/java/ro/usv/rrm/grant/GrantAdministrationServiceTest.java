@@ -47,6 +47,7 @@ class GrantAdministrationServiceTest {
                 1L,
                 "TO-80",
                 4L,
+                "Mihai Cernei",
                 BigDecimal.TEN,
                 BigDecimal.ONE,
                 BigDecimal.valueOf(9),

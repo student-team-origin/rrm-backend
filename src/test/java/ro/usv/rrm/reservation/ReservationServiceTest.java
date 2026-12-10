@@ -763,6 +763,7 @@ class ReservationServiceTest {
                 GRANT_ID,
                 "PN-III-P4-2026",
                 4L,
+                "Elena Marin",
                 new BigDecimal("120.00"),
                 new BigDecimal("120.00").subtract(remainingHours),
                 remainingHours,

@@ -10,6 +10,7 @@ import ro.usv.rrm.grant.GrantBalance;
  * @param id id-ul grantului
  * @param cod codul grantului
  * @param coordonatorId id-ul Coordonatorului grantului
+ * @param coordonatorNume numele Coordonatorului grantului
  * @param oreAlocate orele alocate pentru rezervări
  * @param oreConsumate orele rezervărilor în curs, aprobate sau finalizate
  * @param oreRamase orele care mai pot fi rezervate
@@ -20,6 +21,7 @@ public record GrantResponse(
     Long id,
     String cod,
     Long coordonatorId,
+    String coordonatorNume,
     BigDecimal oreAlocate,
     BigDecimal oreConsumate,
     BigDecimal oreRamase,
@@ -31,6 +33,7 @@ public record GrantResponse(
         grant.getId(),
         grant.getCode(),
         grant.getCoordinatorId(),
+        grant.getCoordinatorName(),
         grant.getAllocatedHours(),
         grant.getConsumedHours(),
         grant.getRemainingHours(),

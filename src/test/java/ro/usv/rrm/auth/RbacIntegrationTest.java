@@ -71,6 +71,33 @@ class RbacIntegrationTest {
   }
 
   @Test
+  void coordinator_searchesOnlyActiveUsersWithoutRoles() throws Exception {
+    jdbc.update("UPDATE utilizator SET activ = FALSE WHERE id = 7");
+
+    mockMvc
+        .perform(as(COORDINATOR_GRANT_2, get("/api/v1/users").param("q", "andrei")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.total").value(1))
+        .andExpect(jsonPath("$.items[0].id").value(6))
+        .andExpect(jsonPath("$.items[0].nume").value("Andrei Popescu"))
+        .andExpect(jsonPath("$.items[0].email").value(STUDENT))
+        .andExpect(jsonPath("$.items[0].roluri").doesNotExist())
+        .andExpect(jsonPath("$.items[0].activ").doesNotExist());
+    mockMvc
+        .perform(as(COORDINATOR_GRANT_2, get("/api/v1/users")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.total").value(7))
+        .andExpect(jsonPath("$.items[?(@.id == 7)]").isEmpty());
+  }
+
+  @Test
+  void labManager_cannotSearchUsers() throws Exception {
+    mockMvc
+        .perform(as(LAB_MANAGER_LAB_2, get("/api/v1/users")))
+        .andExpect(status().isForbidden());
+  }
+
+  @Test
   void user_canReadOwnProfileButNotOthers() throws Exception {
     mockMvc.perform(as(STUDENT, get("/api/v1/users/6"))).andExpect(status().isOk());
     mockMvc.perform(as(STUDENT, get("/api/v1/users/7"))).andExpect(status().isForbidden());

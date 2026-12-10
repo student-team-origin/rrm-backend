@@ -33,15 +33,18 @@ public class UserController {
   private final UserService userService;
   private final UserAdministrationService administration;
 
-  /** Lista utilizatorilor: doar Administratorul de sistem. */
+  /** Toți utilizatorii pentru Administrator; doar conturile active pentru Coordonator. */
   @GetMapping
-  @PreAuthorize("hasRole('SYSTEM_ADMIN')")
+  @PreAuthorize("hasAnyRole('SYSTEM_ADMIN', 'GRANT_COORDINATOR')")
   public PageResponse<UserResponse> getUsers(
+      @AuthenticationPrincipal AuthenticatedUser actor,
       @RequestParam(required = false) Role rol,
       @RequestParam(required = false) String q,
       @RequestParam(defaultValue = "0") int page,
       @RequestParam(defaultValue = "20") int size) {
-    return userService.search(rol, q, page, size);
+    return actor.isSystemAdmin()
+        ? userService.search(rol, q, page, size)
+        : userService.searchActive(rol, q, page, size);
   }
 
   /** Detaliile unui utilizator: Administratorul de sistem sau utilizatorul însuși. */
