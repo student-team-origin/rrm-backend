@@ -27,6 +27,7 @@ public class ResourceService {
   private final ResourceCategoryService categoryService;
   private final LaboratoryService laboratoryService;
   private final AffectedReservations affectedReservations;
+  private final ResourceImages images;
 
   /**
    * Caută în catalog după filtrele date, ordonat după denumire.
@@ -69,7 +70,11 @@ public class ResourceService {
             categoryService.getCategory(request.categorieId()),
             request.denumire());
     applyDetails(resource, request);
-    return ResourceResponse.from(resourceRepository.save(resource));
+    resource = resourceRepository.save(resource);
+    if (request.imagineBase64() != null) {
+      images.apply(resource, request.imagineBase64());
+    }
+    return ResourceResponse.from(resource);
   }
 
   /**
@@ -80,11 +85,14 @@ public class ResourceService {
    */
   @Transactional
   public ResourceResponse update(Long id, CreateResourceRequest request) {
-    Resource resource = getResource(id);
+    Resource resource = getForUpdate(id);
     resource.setLaboratory(laboratoryService.getLaboratory(request.laboratorId()));
     resource.setCategory(categoryService.getCategory(request.categorieId()));
     resource.setName(request.denumire());
     applyDetails(resource, request);
+    if (request.imagineBase64() != null) {
+      images.apply(resource, request.imagineBase64());
+    }
     return ResourceResponse.from(resource);
   }
 
@@ -151,5 +159,8 @@ public class ResourceService {
     resource.setSpecifications(request.specificatii());
     resource.setPreparationTimeMinutes(request.preparationTimeOrDefault());
     resource.setAccessRules(request.reguliAcces());
+    if (request.pictograma() != null) {
+      resource.setIcon(request.pictograma());
+    }
   }
 }

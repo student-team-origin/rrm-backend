@@ -5,7 +5,9 @@ import java.net.URI;
 import java.time.LocalDate;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -37,6 +39,7 @@ import ro.usv.rrm.resource.dto.ResourceResponse;
 public class ResourceController {
 
   private final ResourceService resourceService;
+  private final ResourceImages images;
 
   @GetMapping
   public PageResponse<ResourceResponse> getResources(
@@ -55,6 +58,15 @@ public class ResourceController {
   @GetMapping("/{resourceId}")
   public ResourceResponse getResource(@PathVariable Long resourceId) {
     return resourceService.findById(resourceId);
+  }
+
+  @GetMapping("/{resourceId}/image")
+  public ResponseEntity<byte[]> getResourceImage(@PathVariable Long resourceId) {
+    ResourceImages.Image image = images.get(resourceId);
+    return ResponseEntity.ok()
+        .cacheControl(CacheControl.noStore())
+        .contentType(MediaType.parseMediaType(image.contentType()))
+        .body(image.bytes());
   }
 
   @PostMapping

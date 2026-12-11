@@ -42,6 +42,7 @@ import ro.usv.rrm.grant.GrantAccess;
 import ro.usv.rrm.reservation.dto.CreateReservationRequest;
 import ro.usv.rrm.reservation.dto.ReservationDetailResponse;
 import ro.usv.rrm.reservation.dto.ReservationResponse;
+import ro.usv.rrm.resource.ResourceIcon;
 import ro.usv.rrm.resource.ResourceStatus;
 import ro.usv.rrm.resource.dto.ResourceCategoryResponse;
 import ro.usv.rrm.resource.dto.ResourceResponse;
@@ -477,7 +478,9 @@ class ReservationControllerTest {
             30,
             null,
             new ResourceCategoryResponse(2L, "Echipament"),
-            2L),
+            2L,
+            ResourceIcon.Echipament,
+            false),
         new UserResponse(
             6L,
             "Andrei Popescu",

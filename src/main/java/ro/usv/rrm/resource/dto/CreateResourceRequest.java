@@ -5,6 +5,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
+import ro.usv.rrm.resource.ResourceIcon;
 
 /**
  * Datele pentru adăugarea sau actualizarea unei resurse (schema {@code ResursaCreate} din
@@ -16,6 +17,8 @@ import jakarta.validation.constraints.Size;
  * @param laboratorId id-ul laboratorului (obligatoriu)
  * @param timpPregatireMin timpul de pregătire în minute (opțional, implicit 0)
  * @param reguliAcces regulile de acces (opțional)
+ * @param pictograma cheia pictogramei (opțional)
+ * @param imagineBase64 imaginea codificată sau șir gol pentru eliminare (opțional)
  */
 public record CreateResourceRequest(
     @NotBlank(message = "Denumirea este obligatorie.")
@@ -28,7 +31,9 @@ public record CreateResourceRequest(
     @PositiveOrZero(message = "Timpul de pregătire nu poate fi negativ.")
         @Max(value = Short.MAX_VALUE, message = "Timpul de pregătire este prea mare.")
         Integer timpPregatireMin,
-    String reguliAcces) {
+    String reguliAcces,
+    ResourceIcon pictograma,
+    @Size(max = 2796204, message = "Imaginea poate avea cel mult 2 MiB.") String imagineBase64) {
 
   /** Timpul de pregătire, cu valoarea implicită din contract (0) dacă lipsește. */
   public int preparationTimeOrDefault() {
