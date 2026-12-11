@@ -52,14 +52,11 @@ class ResourceControllerTest {
           15,
           "Necesită instruire SSM",
           new ResourceCategoryResponse(2L, "Echipament"),
-          1L,
-          ResourceIcon.Echipament,
-          false);
+          1L);
 
   @Autowired private MockMvc mockMvc;
 
   @MockitoBean private ResourceService resourceService;
-  @MockitoBean private ResourceImages images;
 
   /** Cerut de filtrul JWT din SecurityConfig; testele folosesc @WithMockUser. */
   @MockitoBean private SessionService sessionService;

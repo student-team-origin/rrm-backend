@@ -33,7 +33,6 @@ import ro.usv.rrm.common.config.SecurityConfig;
 import ro.usv.rrm.common.error.ApiException;
 import ro.usv.rrm.reservation.ReservationStatus;
 import ro.usv.rrm.reservation.dto.ReservationDetailResponse;
-import ro.usv.rrm.resource.ResourceIcon;
 import ro.usv.rrm.resource.ResourceStatus;
 import ro.usv.rrm.resource.dto.ResourceCategoryResponse;
 import ro.usv.rrm.resource.dto.ResourceResponse;
@@ -314,9 +313,7 @@ class ApprovalControllerTest {
             5,
             null,
             new ResourceCategoryResponse(2L, "Echipament"),
-            2L,
-            ResourceIcon.Echipament,
-            false),
+            2L),
         new UserResponse(
             8L,
             "Ștefan Rusu",

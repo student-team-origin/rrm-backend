@@ -2,8 +2,6 @@ package ro.usv.rrm.resource;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -60,13 +58,6 @@ public class Resource {
 
   @Column(name = "reguli_acces", columnDefinition = "text")
   private String accessRules;
-
-  @Enumerated(EnumType.STRING)
-  @Column(name = "pictograma", nullable = false, length = 24)
-  private ResourceIcon icon = ResourceIcon.Echipament;
-
-  @Column(name = "imagine_disponibila", nullable = false)
-  private boolean imageAvailable;
 
   public Resource(Laboratory laboratory, ResourceCategory category, String name) {
     this.laboratory = laboratory;

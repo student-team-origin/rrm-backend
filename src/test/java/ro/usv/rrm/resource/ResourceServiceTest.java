@@ -52,7 +52,7 @@ class ResourceServiceTest {
     ResourceResponse response =
         resourceService.create(
             new CreateResourceRequest(
-                "Imprimantă 3D", "Volum 25 cm", 2L, 1L, 20, "Doar cu instruire", null, null));
+                "Imprimantă 3D", "Volum 25 cm", 2L, 1L, 20, "Doar cu instruire"));
 
     assertThat(response.id()).isEqualTo(10L);
     assertThat(response.denumire()).isEqualTo("Imprimantă 3D");
@@ -72,8 +72,7 @@ class ResourceServiceTest {
     given(resourceRepository.save(any(Resource.class))).willAnswer(i -> i.getArgument(0));
 
     ResourceResponse response =
-        resourceService.create(
-            new CreateResourceRequest("Osciloscop", null, 2L, 1L, null, null, null, null));
+        resourceService.create(new CreateResourceRequest("Osciloscop", null, 2L, 1L, null, null));
 
     assertThat(response.timpPregatireMin()).isZero();
   }
@@ -85,8 +84,7 @@ class ResourceServiceTest {
         .willThrow(ApiException.notFound("CATEGORIE_INEXISTENTA", "Categoria nu există."));
 
     assertThatThrownBy(() ->
-            resourceService.create(
-                new CreateResourceRequest("Osciloscop", null, 99L, 1L, 0, null, null, null)))
+            resourceService.create(new CreateResourceRequest("Osciloscop", null, 99L, 1L, 0, null)))
         .satisfies(ex -> assertApiError(ex, HttpStatus.NOT_FOUND, "CATEGORIE_INEXISTENTA"));
     then(resourceRepository).should(never()).save(any());
   }
@@ -97,8 +95,7 @@ class ResourceServiceTest {
         .willThrow(ApiException.notFound("LABORATOR_INEXISTENT", "Laboratorul nu există."));
 
     assertThatThrownBy(() ->
-            resourceService.create(
-                new CreateResourceRequest("Osciloscop", null, 2L, 99L, 0, null, null, null)))
+            resourceService.create(new CreateResourceRequest("Osciloscop", null, 2L, 99L, 0, null)))
         .satisfies(ex -> assertApiError(ex, HttpStatus.NOT_FOUND, "LABORATOR_INEXISTENT"));
     then(resourceRepository).should(never()).save(any());
   }
@@ -109,13 +106,13 @@ class ResourceServiceTest {
     ResourceCategory newCategory = withId(new ResourceCategory("Robot educațional"), 1L);
     Laboratory newLaboratory =
         withId(new Laboratory("Laborator Electronică", "Corp C, sala C201", 3L), 2L);
-    given(resourceRepository.findByIdForUpdate(5L)).willReturn(Optional.of(resource));
+    given(resourceRepository.findById(5L)).willReturn(Optional.of(resource));
     given(laboratoryService.getLaboratory(2L)).willReturn(newLaboratory);
     given(categoryService.getCategory(1L)).willReturn(newCategory);
 
     ResourceResponse response =
         resourceService.update(
-            5L, new CreateResourceRequest("Robot NAO v6", "25 DOF", 1L, 2L, 10, null, null, null));
+            5L, new CreateResourceRequest("Robot NAO v6", "25 DOF", 1L, 2L, 10, null));
 
     assertThat(response.denumire()).isEqualTo("Robot NAO v6");
     assertThat(response.specificatii()).isEqualTo("25 DOF");
@@ -127,11 +124,11 @@ class ResourceServiceTest {
 
   @Test
   void update_unknownResource_throwsNotFound() {
-    given(resourceRepository.findByIdForUpdate(99L)).willReturn(Optional.empty());
+    given(resourceRepository.findById(99L)).willReturn(Optional.empty());
 
     assertThatThrownBy(() ->
             resourceService.update(
-                99L, new CreateResourceRequest("Osciloscop", null, 2L, 1L, 0, null, null, null)))
+                99L, new CreateResourceRequest("Osciloscop", null, 2L, 1L, 0, null)))
         .satisfies(ex -> assertApiError(ex, HttpStatus.NOT_FOUND, "RESURSA_INEXISTENTA"));
   }
 

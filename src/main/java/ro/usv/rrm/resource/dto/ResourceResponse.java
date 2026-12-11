@@ -1,7 +1,6 @@
 package ro.usv.rrm.resource.dto;
 
 import ro.usv.rrm.resource.Resource;
-import ro.usv.rrm.resource.ResourceIcon;
 import ro.usv.rrm.resource.ResourceStatus;
 
 /**
@@ -17,8 +16,6 @@ import ro.usv.rrm.resource.ResourceStatus;
  * @param reguliAcces regulile de acces
  * @param categorie categoria resursei
  * @param laboratorId id-ul laboratorului căruia îi aparține resursa
- * @param pictograma cheia pictogramei
- * @param imagineDisponibila dacă resursa are imagine
  */
 public record ResourceResponse(
     Long id,
@@ -28,9 +25,7 @@ public record ResourceResponse(
     int timpPregatireMin,
     String reguliAcces,
     ResourceCategoryResponse categorie,
-    Long laboratorId,
-    ResourceIcon pictograma,
-    boolean imagineDisponibila) {
+    Long laboratorId) {
 
   public static ResourceResponse from(Resource resource) {
     return new ResourceResponse(
@@ -41,8 +36,6 @@ public record ResourceResponse(
         resource.getPreparationTimeMinutes(),
         resource.getAccessRules(),
         ResourceCategoryResponse.from(resource.getCategory()),
-        resource.getLaboratory().getId(),
-        resource.getIcon(),
-        resource.isImageAvailable());
+        resource.getLaboratory().getId());
   }
 }
