@@ -49,6 +49,7 @@ public class UserAdministrationService {
     String temporaryPassword = Base64.getUrlEncoder().withoutPadding().encodeToString(random);
     User user =
         new User(request.nume().strip(), request.email(), passwords.encode(temporaryPassword));
+    user.setPasswordChangeRequired(true);
     addRoles(user, request.roluri());
     try {
       users.saveAndFlush(user);

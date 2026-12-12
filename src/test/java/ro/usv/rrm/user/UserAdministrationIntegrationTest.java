@@ -27,6 +27,7 @@ import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 import ro.usv.rrm.auth.JwtService;
 import ro.usv.rrm.auth.UserSession;
 import ro.usv.rrm.auth.UserSessionRepository;
@@ -108,15 +109,23 @@ class UserAdministrationIntegrationTest {
             .findFirst()
             .orElseThrow();
 
-    String login =
-        mvc.perform(
-                post("/api/v1/auth/login")
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .content("{\"email\":\"%s\",\"parola\":\"%s\"}".formatted(email, password)))
-            .andExpect(status().isOk())
+    String challenge =
+        login(password)
+            .andExpect(jsonPath("$.passwordChangeRequired").value(true))
+            .andExpect(jsonPath("$.tokens").doesNotExist())
             .andReturn()
             .getResponse()
             .getContentAsString();
+    String passwordToken = JsonPath.read(challenge, "$.passwordChangeToken");
+    String newPassword = "Parola-noua-din-invitatie";
+    mvc.perform(
+            post("/api/v1/auth/initial-password")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    "{\"token\":\"%s\",\"parola\":\"%s\"}".formatted(passwordToken, newPassword)))
+        .andExpect(status().isNoContent());
+
+    String login = login(newPassword).andReturn().getResponse().getContentAsString();
     String invited = "Bearer " + JsonPath.read(login, "$.tokens.accessToken");
     final String secondSession = authorization(id);
     mvc.perform(get("/api/v1/approvals").header("Authorization", invited))
@@ -148,6 +157,14 @@ class UserAdministrationIntegrationTest {
       mvc.perform(get("/api/v1/auth/me").header("Authorization", token))
           .andExpect(status().isUnauthorized());
     }
+  }
+
+  private ResultActions login(String password) throws Exception {
+    return mvc.perform(
+            post("/api/v1/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"%s\",\"parola\":\"%s\"}".formatted(email, password)))
+        .andExpect(status().isOk());
   }
 
   @Test
@@ -183,8 +200,7 @@ class UserAdministrationIntegrationTest {
         .andExpect(status().isConflict());
   }
 
-  private org.springframework.test.web.servlet.ResultActions replaceRoles(
-      String token, long id, String roles) throws Exception {
+  private ResultActions replaceRoles(String token, long id, String roles) throws Exception {
     return mvc.perform(
         put(USERS + "/" + id + "/roles")
             .header("Authorization", token)

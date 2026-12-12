@@ -48,6 +48,9 @@ rrm:
     # Cel mult 20 de încercări pe minut de pe același IP.
     max-requests-per-ip: 20
     ip-window: 1m
+  password-reset:
+    frontend-url: ${PASSWORD_RESET_FRONTEND_URL:http://localhost:5173}
+    mail-from: ${MAIL_FROM:no-reply@reslab.local}
   invitations:
     mail-from: ${MAIL_FROM:no-reply@reslab.local}
   notifications:

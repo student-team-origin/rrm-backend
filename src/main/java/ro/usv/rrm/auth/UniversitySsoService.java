@@ -47,7 +47,11 @@ public class UniversitySsoService {
   /** Revalidează contul la consumarea codului și aplică politica 2FA locală. */
   @Transactional
   public LoginResponse login(String email) {
-    User user = activeUser(email);
+    User user =
+        users
+            .lockByEmail(email)
+            .filter(candidate -> candidate.isActive() && !candidate.isPasswordChangeRequired())
+            .orElseThrow(UniversitySsoService::denied);
     if (user.isTwoFactorEnabled()) {
       return LoginResponse.twoFactorChallenge(twoFactor.createChallenge(user));
     }
