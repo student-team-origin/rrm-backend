@@ -14,6 +14,8 @@ import org.springframework.web.bind.annotation.RestController;
 import ro.usv.rrm.auth.dto.AuthTokens;
 import ro.usv.rrm.auth.dto.LoginRequest;
 import ro.usv.rrm.auth.dto.LoginResponse;
+import ro.usv.rrm.auth.dto.PasswordChangeRequest;
+import ro.usv.rrm.auth.dto.PasswordResetRequest;
 import ro.usv.rrm.auth.dto.TwoFactorEmailRequest;
 import ro.usv.rrm.auth.dto.TwoFactorVerifyRequest;
 import ro.usv.rrm.user.UserService;
@@ -28,6 +30,25 @@ public class AuthController {
   private final AuthService authService;
   private final SessionService sessionService;
   private final UserService userService;
+  private final PasswordService passwords;
+
+  @PostMapping("/forgot-password")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  public void requestPasswordReset(@Valid @RequestBody PasswordResetRequest request) {
+    passwords.requestReset(request.email());
+  }
+
+  @PostMapping("/reset-password")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  public void resetPassword(@Valid @RequestBody PasswordChangeRequest request) {
+    passwords.change(request, false);
+  }
+
+  @PostMapping("/initial-password")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  public void setInitialPassword(@Valid @RequestBody PasswordChangeRequest request) {
+    passwords.change(request, true);
+  }
 
   @PostMapping("/login")
   public LoginResponse login(

@@ -51,6 +51,7 @@ class AuthControllerTest {
   @Autowired private MockMvc mockMvc;
 
   @MockitoBean private AuthService authService;
+  @MockitoBean private PasswordService passwords;
   @MockitoBean private SessionService sessionService;
   @MockitoBean private UserService userService;
 

@@ -33,6 +33,10 @@ class SecuredEndpointsTest {
       Set.of(
           // Public: nu există încă un utilizator autentificat.
           "AuthController.login",
+          "AuthController.requestPasswordReset",
+          // Publice: tokenul de schimbare a parolei autorizează cererea.
+          "AuthController.resetPassword",
+          "AuthController.setInitialPassword",
           // Publice: provocarea emisă la login autorizează cererea.
           "AuthController.verifyTwoFactor",
           "AuthController.sendTwoFactorEmail",

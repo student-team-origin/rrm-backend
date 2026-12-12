@@ -93,15 +93,18 @@ class TwoFactorService {
 
   private Pending lockPending(String token) {
     long userId = jwtService.parseTwoFactorChallenge(token);
+    User user =
+        userRepository
+            .findForAdministration(userId)
+            .filter(candidate ->
+                candidate.isActive()
+                    && candidate.isTwoFactorEnabled()
+                    && !candidate.isPasswordChangeRequired())
+            .orElseThrow(TwoFactorService::invalid);
     String hash = hash(token);
     Challenge challenge =
         repository
             .lockChallenge(hash, userId, clock.instant())
-            .orElseThrow(TwoFactorService::invalid);
-    User user =
-        userRepository
-            .findById(userId)
-            .filter(candidate -> candidate.isActive() && candidate.isTwoFactorEnabled())
             .orElseThrow(TwoFactorService::invalid);
     return new Pending(hash, challenge, user);
   }

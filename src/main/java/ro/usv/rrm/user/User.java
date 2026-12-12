@@ -50,6 +50,9 @@ public class User {
   @Column(name = "parola_hash", nullable = false, length = 100)
   private String passwordHash;
 
+  @Column(name = "parola_temporara", nullable = false)
+  private boolean passwordChangeRequired;
+
   @Column(name = "totp_secret", length = 64)
   private String totpSecret;
 

@@ -80,7 +80,10 @@ public class SecurityConfig {
     return new OrRequestMatcher(
         matcher.matcher(HttpMethod.POST, authPath + "/login"),
         matcher.matcher(HttpMethod.POST, authPath + "/2fa/verify"),
-        matcher.matcher(HttpMethod.POST, authPath + "/2fa/email-code"));
+        matcher.matcher(HttpMethod.POST, authPath + "/2fa/email-code"),
+        matcher.matcher(HttpMethod.POST, authPath + "/forgot-password"),
+        matcher.matcher(HttpMethod.POST, authPath + "/reset-password"),
+        matcher.matcher(HttpMethod.POST, authPath + "/initial-password"));
   }
 
   /** Hash-urile parolelor din tabela {@code utilizator} sunt BCrypt (cost 10). */

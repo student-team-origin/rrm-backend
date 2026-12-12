@@ -92,9 +92,7 @@ class RbacIntegrationTest {
 
   @Test
   void labManager_cannotSearchUsers() throws Exception {
-    mockMvc
-        .perform(as(LAB_MANAGER_LAB_2, get("/api/v1/users")))
-        .andExpect(status().isForbidden());
+    mockMvc.perform(as(LAB_MANAGER_LAB_2, get("/api/v1/users"))).andExpect(status().isForbidden());
   }
 
   @Test

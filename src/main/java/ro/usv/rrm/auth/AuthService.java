@@ -39,6 +39,7 @@ public class AuthService {
   private final Clock clock;
   private final TwoFactorService twoFactorService;
   private final LoginAttemptService loginAttempts;
+  private final PasswordService passwords;
 
   /**
    * Verifică e-mailul și parola. Dacă utilizatorul are 2FA activ, întoarce o provocare 2FA; altfel
@@ -54,7 +55,7 @@ public class AuthService {
     String email = User.normalizeEmail(request.email());
     loginAttempts.checkIp(clientIp);
     loginAttempts.checkEmail(email);
-    User user = userRepository.findByEmail(email).orElse(null);
+    User user = userRepository.lockByEmail(email).orElse(null);
     String hash = user != null ? user.getPasswordHash() : DUMMY_PASSWORD_HASH;
     if (!passwordEncoder.matches(request.parola(), hash) || user == null) {
       // Fără e-mailul introdus: ar fi date personale în loguri și text controlat de atacator.
@@ -69,6 +70,9 @@ public class AuthService {
           "CONT_DEZACTIVAT", "Contul este dezactivat. Contactează administratorul.");
     }
 
+    if (user.isPasswordChangeRequired()) {
+      return LoginResponse.initialPassword(passwords.initialChallenge(user));
+    }
     if (user.isTwoFactorEnabled() && !twoFactorService.isTrusted(user, request.deviceToken())) {
       return LoginResponse.twoFactorChallenge(twoFactorService.createChallenge(user));
     }

@@ -26,8 +26,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
- * Check-in-ul și anularea automată (TO-7) pe baza de date reală. Job-urile programate sunt
- * oprite, ca anularea automată să ruleze doar când o apelează testul.
+ * Check-in-ul și anularea automată (TO-7) pe baza de date reală. Job-urile programate sunt oprite,
+ * ca anularea automată să ruleze doar când o apelează testul.
  */
 @SpringBootTest(
     properties = {"rrm.notifications.reminder-cron=-", "rrm.check-in.auto-cancel-cron=-"})

@@ -48,6 +48,7 @@ class AuthServiceTest {
   @Mock private UserRepository userRepository;
   @Mock private UserSessionRepository sessionRepository;
   @Mock private JwtService jwtService;
+  @Mock private PasswordService passwords;
   @Mock private TwoFactorService twoFactorService;
 
   private AuthService authService;
@@ -72,14 +73,15 @@ class AuthServiceTest {
             twoFactorService,
             new LoginAttemptService(
                 new LoginLimitProperties(5, Duration.ofMinutes(15), 20, Duration.ofMinutes(1)),
-                Clock.fixed(NOW, ZoneOffset.UTC)));
+                Clock.fixed(NOW, ZoneOffset.UTC)),
+            passwords);
     user = new User("Andrei Popescu", EMAIL, ENCODER.encode(PASSWORD));
     ReflectionTestUtils.setField(user, "id", 6L);
   }
 
   @Test
   void login_correctPassword_savesSessionAndReturnsToken() {
-    given(userRepository.findByEmail(EMAIL)).willReturn(Optional.of(user));
+    given(userRepository.lockByEmail(EMAIL)).willReturn(Optional.of(user));
     given(userRepository.lockAndReadActive(6L)).willReturn(true);
     given(jwtService.issueAccessToken(eq(6L), any()))
         .willReturn(new IssuedToken("jwt", Duration.ofHours(8)));
@@ -103,7 +105,7 @@ class AuthServiceTest {
 
   @Test
   void login_emailWithDifferentCaseAndSpaces_findsUser() {
-    given(userRepository.findByEmail(EMAIL)).willReturn(Optional.of(user));
+    given(userRepository.lockByEmail(EMAIL)).willReturn(Optional.of(user));
     given(userRepository.lockAndReadActive(6L)).willReturn(true);
     given(jwtService.issueAccessToken(eq(6L), any()))
         .willReturn(new IssuedToken("jwt", Duration.ofHours(8)));
@@ -116,7 +118,7 @@ class AuthServiceTest {
 
   @Test
   void login_wrongPassword_throwsUnauthorizedWithoutSession() {
-    given(userRepository.findByEmail(EMAIL)).willReturn(Optional.of(user));
+    given(userRepository.lockByEmail(EMAIL)).willReturn(Optional.of(user));
 
     assertUnauthorized(
         () -> authService.login(new LoginRequest(EMAIL, "gresita", null), IP),
@@ -126,7 +128,7 @@ class AuthServiceTest {
 
   @Test
   void login_unknownEmail_throwsSameErrorAsWrongPassword() {
-    given(userRepository.findByEmail("nimeni@usv.ro")).willReturn(Optional.empty());
+    given(userRepository.lockByEmail("nimeni@usv.ro")).willReturn(Optional.empty());
 
     assertUnauthorized(
         () -> authService.login(new LoginRequest("nimeni@usv.ro", PASSWORD, null), IP),
@@ -137,7 +139,7 @@ class AuthServiceTest {
   @Test
   void login_inactiveAccount_throwsUnauthorized() {
     user.setActive(false);
-    given(userRepository.findByEmail(EMAIL)).willReturn(Optional.of(user));
+    given(userRepository.lockByEmail(EMAIL)).willReturn(Optional.of(user));
 
     assertUnauthorized(
         () -> authService.login(new LoginRequest(EMAIL, PASSWORD, null), IP), "CONT_DEZACTIVAT");
@@ -147,7 +149,7 @@ class AuthServiceTest {
   @Test
   void login_twoFactorEnabled_returnsChallengeWithoutSessionOrToken() {
     user.setTwoFactorEnabled(true);
-    given(userRepository.findByEmail(EMAIL)).willReturn(Optional.of(user));
+    given(userRepository.lockByEmail(EMAIL)).willReturn(Optional.of(user));
     given(twoFactorService.createChallenge(user)).willReturn("challenge");
 
     LoginResponse response = authService.login(new LoginRequest(EMAIL, PASSWORD, null), IP);
@@ -162,7 +164,7 @@ class AuthServiceTest {
   @Test
   void login_twoFactorEnabledAndWrongPassword_throwsUnauthorizedWithoutChallenge() {
     user.setTwoFactorEnabled(true);
-    given(userRepository.findByEmail(EMAIL)).willReturn(Optional.of(user));
+    given(userRepository.lockByEmail(EMAIL)).willReturn(Optional.of(user));
 
     assertUnauthorized(
         () -> authService.login(new LoginRequest(EMAIL, "gresita", null), IP),
@@ -172,7 +174,7 @@ class AuthServiceTest {
 
   @Test
   void login_fiveWrongPasswords_blocksEvenCorrectPasswordWith429() {
-    given(userRepository.findByEmail(EMAIL)).willReturn(Optional.of(user));
+    given(userRepository.lockByEmail(EMAIL)).willReturn(Optional.of(user));
     for (int i = 0; i < 5; i++) {
       assertUnauthorized(
           () -> authService.login(new LoginRequest(EMAIL, "gresita", null), IP),
