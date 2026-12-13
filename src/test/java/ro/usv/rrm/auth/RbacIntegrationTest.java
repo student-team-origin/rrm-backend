@@ -1,5 +1,6 @@
 package ro.usv.rrm.auth;
 
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -28,7 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>1 admin@usv.ro: Administrator Sistem (global);
  *   <li>3 ana.rusu@usv.ro: Responsabil Laborator pentru laboratorul 2;
  *   <li>5 elena.marin@usv.ro: Coordonator Grant pentru grantul 2;
- *   <li>6 andrei.popescu@student.usv.ro: Student, membru al grantului 1.
+ *   <li>6 andrei.popescu@student.usv.ro: Student, membru al granturilor 1 și 2.
  * </ul>
  *
  * <p>2FA (TO-32) nu e implementat încă, deci îl dezactivăm în tranzacția testului pentru
@@ -146,8 +147,7 @@ class RbacIntegrationTest {
     mockMvc
         .perform(as(STUDENT, get("/api/v1/grants")))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.length()").value(1))
-        .andExpect(jsonPath("$[0].cod").value("PN-III-P4-2026"));
+        .andExpect(jsonPath("$[*].cod", containsInAnyOrder("PN-III-P4-2026", "ERASMUS-DIGILAB")));
   }
 
   @Test

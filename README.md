@@ -82,6 +82,13 @@ Valorile implicite (din `application.yml`) se potrivesc cu pașii de mai sus. Da
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:5173` (frontend-ul Vite) |
 | `JWT_SECRET` | **obligatoriu**, minimum 32 de caractere; doar profilul `dev` are o valoare implicită |
 
+### Rezervare demo cu două aprobări
+
+1. Intră ca `andrei.popescu@student.usv.ro` și rezervă un interval liber la **Osciloscop Rigol DS1054**. Alege grantul **ERASMUS-DIGILAB**. Contul lui Andrei este membru și în **PN-III-P4-2026**.
+2. Intră ca `elena.marin@usv.ro` și aprobă cererea din pagina **Aprobări**. Cererea trece în starea **Așteaptă laboratorul**.
+3. Intră ca `ana.rusu@usv.ro`. Alege **Trimite codul pe e-mail**, preia codul din [Mailpit](http://localhost:8025) după ce ai pornit serviciul conform secțiunii de notificări locale și finalizează autentificarea. Aprobă cererea din pagina **Aprobări**.
+4. Revino în contul lui Andrei și verifică starea **Aprobată** în **Rezervările mele**.
+
 ## Baza de date
 
 Schema este gestionată de Flyway, prin fișierele din `src/main/resources/db/migration/`:
@@ -90,6 +97,7 @@ Schema este gestionată de Flyway, prin fișierele din `src/main/resources/db/mi
 |---|---|
 | `V1__schema.sql` | Tabelele, constrângerile (inclusiv hard lock-ul rezervărilor), triggerul pentru timpul de pregătire, indecșii și view-ul `v_sold_grant` |
 | `V2__date_test.sql` | Date de test: utilizatori (parola tuturor: `parola123`), granturi, 2 laboratoare, 4 categorii, 6 resurse, 7 rezervări relative la ziua curentă |
+| `V7__membru_demo_erasmus.sql` | Îl adaugă pe Andrei și la ERASMUS-DIGILAB pentru fluxul demo |
 
 - O schimbare de schemă se face **doar printr-o migrare nouă** (`V3__descriere.sql`). Migrările ajunse pe `main` nu se modifică.
 - Pentru a reseta baza locală la datele de test (de exemplu înainte de demo), **oprește întâi backend-ul** (altfel `DROP DATABASE` eșuează pentru că baza e în uz), apoi:

@@ -115,6 +115,8 @@ class GrantAdministrationIntegrationTest {
     addMember("/1/members", coordinator, 6).andExpect(status().isForbidden());
     mvc.perform(delete(GRANTS + "/1/members/6").header("Authorization", coordinator))
         .andExpect(status().isForbidden());
+    mvc.perform(delete(GRANTS + "/2/members/6").header("Authorization", coordinator))
+        .andExpect(status().isNoContent());
     addMember("/2/members", coordinator, 6)
         .andExpect(status().isCreated())
         .andExpect(jsonPath("$.utilizatorId").value(6));

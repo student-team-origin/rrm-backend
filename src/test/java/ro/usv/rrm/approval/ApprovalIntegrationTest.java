@@ -7,8 +7,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import dev.samstevens.totp.code.DefaultCodeGenerator;
+import dev.samstevens.totp.secret.DefaultSecretGenerator;
 import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.OffsetDateTime;
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,8 +32,7 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>rezervarea 4 (InAsteptareCoordonator): utilizatorul 8, Osciloscop (laboratorul 2), grantul
  *       2;
  *   <li>utilizatorul 5 (Elena Marin, fără 2FA): Coordonator pentru grantul 2;
- *   <li>utilizatorul 3 (Ana Rusu): Responsabil pentru laboratorul 2. Are 2FA, deci testele i-l
- *       dezactivează ca să primească tokenul direct la login.
+ *   <li>utilizatorul 3 (Ana Rusu): Responsabil pentru laboratorul 2, cu 2FA activ.
  * </ul>
  */
 @SpringBootTest
@@ -44,6 +47,54 @@ class ApprovalIntegrationTest {
   @Autowired private MockMvc mockMvc;
   @Autowired private JdbcTemplate jdbc;
   @Autowired private EntityManager entityManager;
+  @Autowired private Clock clock;
+
+  @Test
+  void createAndApprove_andreiUsesErasmus_reservationBecomesApproved() throws Exception {
+    String student = login(STUDENT);
+    OffsetDateTime start = OffsetDateTime.now(clock).plusDays(7).withNano(0);
+    String reservation =
+        mockMvc
+            .perform(
+                post("/api/v1/reservations")
+                    .header(HttpHeaders.AUTHORIZATION, bearer(student))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(
+                        """
+                        {"resursaId": 4, "grantId": 2, "start": "%s", "sfarsit": "%s",
+                         "scop": "Măsurători DigiLab"}
+                        """
+                            .formatted(start, start.plusHours(1))))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.stare").value("InAsteptareCoordonator"))
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    Number id = JsonPath.read(reservation, "$.id");
+
+    String coordinator = login(COORDINATOR_GRANT_2);
+    mockMvc
+        .perform(
+            post("/api/v1/approvals/{id}/approve", id)
+                .header(HttpHeaders.AUTHORIZATION, bearer(coordinator)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.nivel").value(1));
+    assertThat(statusOf(id.longValue())).isEqualTo("InAsteptareLaborator");
+
+    String manager = loginManagerWithTotp();
+    mockMvc
+        .perform(
+            post("/api/v1/approvals/{id}/approve", id)
+                .header(HttpHeaders.AUTHORIZATION, bearer(manager)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.nivel").value(2));
+
+    mockMvc
+        .perform(
+            get("/api/v1/reservations/{id}", id).header(HttpHeaders.AUTHORIZATION, bearer(student)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.stare").value("Aprobata"));
+  }
 
   @Test
   void approve_bothLevels_reservationBecomesApproved() throws Exception {
@@ -279,21 +330,49 @@ class ApprovalIntegrationTest {
   }
 
   private String login(String email) throws Exception {
+    return JsonPath.read(loginResponse(email), "$.tokens.accessToken");
+  }
+
+  private String loginManagerWithTotp() throws Exception {
+    String secret = new DefaultSecretGenerator().generate();
+    jdbc.update("UPDATE utilizator SET totp_secret = ? WHERE email = ?", secret, MANAGER_LAB_2);
+    entityManager.clear();
+    String login = loginResponse(MANAGER_LAB_2);
+    assertThat(JsonPath.<Boolean>read(login, "$.twoFactorRequired")).isTrue();
+    String challenge = JsonPath.read(login, "$.challengeId");
+    String code =
+        new DefaultCodeGenerator().generate(secret, clock.instant().getEpochSecond() / 30);
     String body =
         mockMvc
             .perform(
-                post("/api/v1/auth/login")
+                post("/api/v1/auth/2fa/verify")
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(
                         """
-                        {"email": "%s", "parola": "parola123"}
+                        {"challengeId": "%s", "cod": "%s", "tineMinteDispozitiv": false}
                         """
-                            .formatted(email)))
+                            .formatted(challenge, code)))
             .andExpect(status().isOk())
             .andReturn()
             .getResponse()
             .getContentAsString();
-    return JsonPath.read(body, "$.tokens.accessToken");
+    return JsonPath.read(body, "$.accessToken");
+  }
+
+  private String loginResponse(String email) throws Exception {
+    return mockMvc
+        .perform(
+            post("/api/v1/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """
+                    {"email": "%s", "parola": "parola123"}
+                    """
+                        .formatted(email)))
+        .andExpect(status().isOk())
+        .andReturn()
+        .getResponse()
+        .getContentAsString();
   }
 
   private static String bearer(String token) {
